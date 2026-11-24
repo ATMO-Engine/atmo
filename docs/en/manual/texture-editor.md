@@ -10,7 +10,8 @@ description: Draw images with layers and frames, import sprite sheets, and expor
 The [[TextureEditor|texture editor]] draws images made of layers and animation frames. Open it with **+** in the tab bar.
 
 ::: danger
-`.atx` images, the format of the editor, currently [cannot be opened again](#known-issues). Export your work to `.png`.
+`.atx` images made before the [current format](#atx) cannot be opened. Saving the blank image shown instead
+[replaces the file](#known-issues).
 :::
 
 ## Draw {#draw}
@@ -43,7 +44,7 @@ The first layer of the list is on top.
 
 ## Frames {#frames}
 
-Every layer has the same number of frames, up to 255. In the timeline, press a cell to select its layer and frame.
+Every layer has the same number of frames, up to 255 per animation. In the timeline, press a cell to select its layer and frame.
 
 | Button                    | Effect                                                |
 | ------------------------- | ----------------------------------------------------- |
@@ -96,23 +97,47 @@ The file explorer lists the files of the project. Select a file or a folder, the
 
 ## The .atx format {#atx}
 
-All numbers are little-endian.
+An `.atx` file holds animations. They share the size of their frames, and each has its own layers, number of frames and
+speed. An image drawn in the texture editor has one animation, named `default`.
 
-| Data                             | Type                                          |
-| -------------------------------- | --------------------------------------------- |
-| `ATMOIMG` and a zero byte        | 8 characters                                  |
-| Version, 1                       | 32-bit unsigned integer                       |
-| Number of layers                 | 32-bit unsigned integer                       |
-| Number of frames                 | 32-bit unsigned integer                       |
-| Width                            | 32-bit unsigned integer                       |
-| Height                           | 32-bit unsigned integer                       |
-| Then, for each layer:            |                                               |
-| Length of the name, and the name | 32-bit unsigned integer, then characters      |
-| Visible                          | 1 byte                                        |
-| Pixels of each frame, row by row | Four 32-bit decimals: red, green, blue, alpha |
+All numbers are little-endian. The file starts with:
+
+| Data                      | Type                    |
+| ------------------------- | ----------------------- |
+| `ATMOIMG` and a zero byte | 8 characters            |
+| Version, 1                | 32-bit unsigned integer |
+
+Then come chunks, up to the end of the file. Chunks with an unknown name are skipped.
+
+| Data                       | Type                    |
+| -------------------------- | ----------------------- |
+| Name of the chunk          | 4 characters            |
+| Size of the data, in bytes | 64-bit unsigned integer |
+| Data                       |                         |
+
+`HEAD` is the first chunk, and there is only one:
+
+| Data   | Type                    |
+| ------ | ----------------------- |
+| Width  | 32-bit unsigned integer |
+| Height | 32-bit unsigned integer |
+
+There is one `ANIM` chunk for each animation:
+
+| Data                             | Type                                                 |
+| -------------------------------- | ---------------------------------------------------- |
+| Length of the name, and the name | 32-bit unsigned integer, then characters             |
+| Frames per second                | 32-bit decimal                                       |
+| Loop mode                        | 1 byte: 0 plays once, 1 loops, 2 goes back and forth |
+| Number of frames                 | 32-bit unsigned integer                              |
+| Number of layers                 | 32-bit unsigned integer                              |
+| Then, for each layer:            |                                                      |
+| Length of the name, and the name | 32-bit unsigned integer, then characters             |
+| Visible                          | 1 byte                                               |
+| Pixels of each frame, row by row | Four bytes: red, green, blue, alpha                  |
 
 ## Known issues {#known-issues}
 
-- Opening an `.atx` file fails: the log says `file format not valid`, and the tab shows a blank image. Saving that tab
-  replaces the file with the blank image.
+- When an `.atx` file cannot be read, the log says `Failed to load atmo image`, and the tab shows a blank image. Saving
+  that tab replaces the file with the blank image.
 - The **Dropdown** button is a test and has no effect.
