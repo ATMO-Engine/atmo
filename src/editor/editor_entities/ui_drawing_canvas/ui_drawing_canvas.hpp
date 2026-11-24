@@ -8,8 +8,8 @@
 #include "SDL3/SDL_surface.h"
 #include "clay.h"
 #include "core/ecs/entities/ui/ui.hpp"
+#include "core/resource/atx/atmo_format.hpp"
 #include "core/types.hpp"
-#include "editor/editors/texture_editor/atmo_format.hpp"
 #include "impl/clay_types.hpp"
 #include "server/rendering/rid.hpp"
 

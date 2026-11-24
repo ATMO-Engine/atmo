@@ -1,9 +1,12 @@
 #include "ui_drawing_canvas.hpp"
+#include <memory>
+#include <stdexcept>
 #include "SDL3_image/SDL_image.h"
 #include "common/math.hpp"
 #include "core/ecs/entities/window/window.hpp"
 #include "core/ecs/entity_registry.hpp"
 #include "core/input/input_manager.hpp"
+#include "core/resource/atx/sprite_sheet.hpp"
 #include "meta/auto_register.hpp"
 #include "server/rendering/rendering_server.hpp"
 
@@ -657,40 +660,12 @@ namespace atmo::core::ecs::entities
     {
         auto &comp = getComponentMutable<components::UIDrawingCanvas>();
 
-        if (frameW < 1 || frameW > MAX_FRAME_SIZE || frameH < 1 || frameH > MAX_FRAME_SIZE)
-            throw ImportException(path, std::format("frame size {}x{} not within 1-{} px range", frameW, frameH, MAX_FRAME_SIZE));
-        if (frameCount < 1 || frameCount > UINT8_MAX)
-            throw ImportException(path, std::format("frame count {} not within 1-{} range", frameCount, UINT8_MAX));
-
-        SDL_Surface *rgba = LoadRgbaSurface(path);
-        const int sheetW = rgba->w;
-        const int sheetH = rgba->h;
-        const int columns = sheetW / frameW;
-        const int rows = sheetH / frameH;
-        if (frameCount > columns * rows) {
-            SDL_DestroySurface(rgba);
-            throw ImportException(
-                path, std::format("a {}x{} sheet only holds {} frames of {}x{}, {} requested", sheetW, sheetH, columns * rows, frameW, frameH, frameCount));
+        const std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> sheet(LoadRgbaSurface(path), SDL_DestroySurface);
+        try {
+            comp.image = image::extension::SliceSpriteSheet(*sheet, frameW, frameH, frameCount);
+        } catch (const std::invalid_argument &e) {
+            throw ImportException(path, e.what());
         }
-
-        comp.image.reset(frameW, frameH);
-        comp.image.setFrameNumber(static_cast<std::uint8_t>(frameCount));
-
-        const uint8_t *px = (const uint8_t *)rgba->pixels;
-        for (int f = 0; f < frameCount; ++f) {
-            comp.image.selectFrame(static_cast<std::uint8_t>(f));
-            auto &pixels = *currentFrame();
-            const int originX = (f % columns) * frameW;
-            const int originY = (f / columns) * frameH;
-
-            for (int y = 0; y < frameH; ++y)
-                for (int x = 0; x < frameW; ++x) {
-                    int i = (originY + y) * rgba->pitch + (originX + x) * 4;
-                    pixels[y][x] = { px[i + 0] / 255.0f, px[i + 1] / 255.0f, px[i + 2] / 255.0f, px[i + 3] / 255.0f };
-                }
-        }
-        SDL_DestroySurface(rgba);
-        comp.image.selectFrame(0);
 
         comp.format = FormatFromPath(path);
         comp.file_path = path;
