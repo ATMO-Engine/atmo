@@ -1,5 +1,7 @@
 #include "sprite_2d.hpp"
 
+#include <algorithm>
+
 #include "core/ecs/components.hpp"
 #include "core/ecs/entities/2d/camera_2d/canvas_view.hpp"
 #include "core/ecs/entity_registry.hpp"
@@ -14,10 +16,63 @@ namespace atmo::core::ecs::entities
 {
     namespace
     {
+        /**
+         * @return nullptr if no texture is loaded
+         */
+        const resource::SpriteAnimation *CurrentAnimation(const components::Sprite2d &sprite)
+        {
+            return sprite.m_frames ? &sprite.m_frames->animations()[sprite.m_animation] : nullptr;
+        }
+
+        void SelectAnimation(components::Sprite2d &sprite)
+        {
+            sprite.prev_animation = sprite.animation;
+            if (!sprite.m_frames)
+                return;
+
+            const auto &animations = sprite.m_frames->animations();
+            const auto it = sprite.animation.empty() ? animations.begin() : std::ranges::find(animations, sprite.animation, &resource::SpriteAnimation::name);
+            if (it == animations.end()) {
+                spdlog::warn("Sprite {} has no animation {}", sprite.texture_path, sprite.animation);
+                return;
+            }
+
+            sprite.m_animation = static_cast<std::size_t>(it - animations.begin());
+            sprite.m_playback.restart();
+            sprite.m_dirty = true;
+        }
+
+        /**
+         * @return true if the animation has just finished
+         */
+        bool Animate(components::Sprite2d &sprite, float delta_time)
+        {
+            if (!sprite.m_autoplay_done) {
+                sprite.m_autoplay_done = true;
+                sprite.m_playing = sprite.autoplay;
+            }
+
+            const resource::SpriteAnimation *animation = CurrentAnimation(sprite);
+            if (!animation || !sprite.m_playing)
+                return false;
+
+            const float fps = sprite.fps > 0.0f ? sprite.fps : animation->fps;
+            const bool file_loop = sprite.loop < 0 || sprite.loop > static_cast<int>(image::extension::LoopMode::PingPong);
+            const auto loop = file_loop ? animation->loop : static_cast<image::extension::LoopMode>(sprite.loop);
+
+            const int previous = sprite.m_playback.frame;
+            const bool finished = sprite.m_playback.advance(static_cast<int>(animation->frames.size()), delta_time * fps * sprite.speed_scale, loop);
+            if (sprite.m_playback.frame != previous)
+                sprite.m_dirty = true;
+            return finished;
+        }
+
         void LoadTexture(components::Sprite2d &sprite)
         {
             sprite.prev_texture_path = sprite.texture_path;
-            sprite.m_texture = nullptr;
+            sprite.m_frames = nullptr;
+            sprite.m_animation = 0;
+            sprite.m_playback.restart();
             sprite.texture_size = { 0.0f, 0.0f };
             sprite.m_dirty = true;
 
@@ -25,15 +80,34 @@ namespace atmo::core::ecs::entities
                 return;
 
             try {
-                sprite.m_texture = resource::ResourceManager::GetInstance().getResource<resource::Texture2d>(sprite.texture_path);
+                sprite.m_frames = resource::ResourceManager::GetInstance().getResource<resource::SpriteFrames>(sprite.texture_path);
             } catch (const std::exception &e) {
                 spdlog::error("Failed to open texture for sprite: {}", e.what());
                 return;
             }
 
-            if (sprite.m_texture)
-                sprite.texture_size = { static_cast<float>(sprite.m_texture->size().x), static_cast<float>(sprite.m_texture->size().y) };
+            if (!sprite.m_frames)
+                return;
+            sprite.texture_size = { static_cast<float>(sprite.m_frames->frameSize().x), static_cast<float>(sprite.m_frames->frameSize().y) };
+            SelectAnimation(sprite);
         }
+
+        /**
+         * @brief Reverses the sides of the region that are flipped, so it's sampled the other way around
+         */
+        server::rendering::Rect2 FlipRegion(server::rendering::Rect2 region, bool flip_h, bool flip_v)
+        {
+            if (flip_h) {
+                region.position.x += region.size.x;
+                region.size.x = -region.size.x;
+            }
+            if (flip_v) {
+                region.position.y += region.size.y;
+                region.size.y = -region.size.y;
+            }
+            return region;
+        }
+
         void LoadMaterial(components::Sprite2d &sprite)
         {
             sprite.prev_material_path = sprite.material_path;
@@ -80,9 +154,19 @@ namespace atmo::core::ecs::entities
         world->system<components::Sprite2d>("Sprite2d_Sync").kind(flecs::PreUpdate).each([](flecs::entity, components::Sprite2d &sprite) {
             if (sprite.texture_path != sprite.prev_texture_path)
                 LoadTexture(sprite);
+            if (sprite.animation != sprite.prev_animation)
+                SelectAnimation(sprite);
             if (sprite.material_path != sprite.prev_material_path)
                 LoadMaterial(sprite);
         });
+
+        const components::WorldContext *context = world->try_get<components::WorldContext>();
+        if (!context || !context->is_editor_isolated) {
+            world->system<components::Sprite2d>("Sprite2d_Animate").kind(flecs::OnUpdate).each([](flecs::entity e, components::Sprite2d &sprite) {
+                if (Animate(sprite, e.world().delta_time()))
+                    Sprite2d(e).getSignal<>("animation_finished").emit();
+            });
+        }
 
         world->system<components::Sprite2d, const components::Transform2d>("Sprite2d_Draw")
             .kind(flecs::OnValidate)
@@ -116,14 +200,22 @@ namespace atmo::core::ecs::entities
                     server.canvasItemSetCustom(sprite.m_item, sprite.custom);
                 }
 
+                if (sprite.flip_h != sprite.m_flip_h || sprite.flip_v != sprite.m_flip_v) {
+                    sprite.m_flip_h = sprite.flip_h;
+                    sprite.m_flip_v = sprite.flip_v;
+                    sprite.m_dirty = true;
+                }
+
                 if (sprite.m_dirty) {
                     server.canvasItemClear(sprite.m_item);
-                    if (sprite.m_texture)
+                    if (const resource::SpriteAnimation *animation = CurrentAnimation(sprite)) {
+                        const auto &region = animation->frames[static_cast<std::size_t>(sprite.m_playback.frame)];
                         server.canvasItemAddTextureRect(
                             sprite.m_item,
                             server::rendering::Rect2::Centered(sprite.texture_size),
-                            sprite.m_texture->rid(),
-                            { .filter = ProjectTextureFilter() });
+                            sprite.m_frames->texture()->rid(),
+                            { .source = FlipRegion(region, sprite.flip_h, sprite.flip_v), .filter = ProjectTextureFilter() });
+                    }
                     sprite.m_dirty = false;
                 }
 
@@ -137,7 +229,7 @@ namespace atmo::core::ecs::entities
         world->observer<components::Sprite2d>("Sprite2d_Remove").event(flecs::OnRemove).each([](flecs::entity, components::Sprite2d &sprite) {
             server::rendering::RenderingServer::Instance().canvasItemFree(sprite.m_item);
             sprite.m_item = {};
-            sprite.m_texture = nullptr;
+            sprite.m_frames = nullptr;
             sprite.m_material = nullptr;
         });
     }
@@ -146,6 +238,7 @@ namespace atmo::core::ecs::entities
     {
         Entity2d::initialize();
 
+        createSignal<>("animation_finished");
         setComponent<components::Sprite2d>({});
     }
 
@@ -155,7 +248,7 @@ namespace atmo::core::ecs::entities
         sprite->texture_path = path;
         LoadTexture(*sprite.get());
 
-        if (sprite->m_texture)
+        if (sprite->m_frames)
             spdlog::debug(
                 "Loaded Sprite2D texture for entity {}: {} ({}x{})",
                 p_handle.name().c_str(),
@@ -207,6 +300,107 @@ namespace atmo::core::ecs::entities
     types::Vector4 Sprite2d::getCustom() const noexcept
     {
         return p_handle.get_ref<components::Sprite2d>()->custom;
+    }
+
+    void Sprite2d::setFlipH(bool flip)
+    {
+        p_handle.get_ref<components::Sprite2d>()->flip_h = flip;
+    }
+
+    bool Sprite2d::isFlippedH() const noexcept
+    {
+        return p_handle.get_ref<components::Sprite2d>()->flip_h;
+    }
+
+    void Sprite2d::setFlipV(bool flip)
+    {
+        p_handle.get_ref<components::Sprite2d>()->flip_v = flip;
+    }
+
+    bool Sprite2d::isFlippedV() const noexcept
+    {
+        return p_handle.get_ref<components::Sprite2d>()->flip_v;
+    }
+
+    bool Sprite2d::play(const std::string &name)
+    {
+        auto sprite = p_handle.get_ref<components::Sprite2d>();
+
+        if (!name.empty() && name != getAnimation()) {
+            if (sprite->m_frames && !sprite->m_frames->findAnimation(name)) {
+                spdlog::warn("Sprite {} has no animation {}", sprite->texture_path, name);
+                return false;
+            }
+            sprite->animation = name;
+            SelectAnimation(*sprite.get());
+        } else if (sprite->m_playback.finished) {
+            sprite->m_playback.restart();
+            sprite->m_dirty = true;
+        }
+
+        sprite->m_playing = true;
+        sprite->m_autoplay_done = true;
+        return true;
+    }
+
+    void Sprite2d::pause()
+    {
+        auto sprite = p_handle.get_ref<components::Sprite2d>();
+        sprite->m_playing = false;
+        sprite->m_autoplay_done = true;
+    }
+
+    void Sprite2d::stop()
+    {
+        pause();
+
+        auto sprite = p_handle.get_ref<components::Sprite2d>();
+        sprite->m_playback.restart();
+        sprite->m_dirty = true;
+    }
+
+    bool Sprite2d::isPlaying() const noexcept
+    {
+        auto sprite = p_handle.get_ref<components::Sprite2d>();
+        return sprite->m_playing && !sprite->m_playback.finished;
+    }
+
+    bool Sprite2d::isFinished() const noexcept
+    {
+        return p_handle.get_ref<components::Sprite2d>()->m_playback.finished;
+    }
+
+    void Sprite2d::setFrame(int frame)
+    {
+        auto sprite = p_handle.get_ref<components::Sprite2d>();
+        const resource::SpriteAnimation *animation = CurrentAnimation(*sprite.get());
+        if (!animation)
+            return;
+
+        sprite->m_playback.restart();
+        sprite->m_playback.frame = std::clamp(frame, 0, static_cast<int>(animation->frames.size()) - 1);
+        sprite->m_dirty = true;
+    }
+
+    int Sprite2d::getFrame() const noexcept
+    {
+        return p_handle.get_ref<components::Sprite2d>()->m_playback.frame;
+    }
+
+    std::string Sprite2d::getAnimation() const
+    {
+        auto sprite = p_handle.get_ref<components::Sprite2d>();
+        const resource::SpriteAnimation *animation = CurrentAnimation(*sprite.get());
+        return animation ? animation->name : "";
+    }
+
+    std::vector<std::string> Sprite2d::getAnimations() const
+    {
+        std::vector<std::string> names;
+        auto sprite = p_handle.get_ref<components::Sprite2d>();
+        if (sprite->m_frames)
+            for (const auto &animation : sprite->m_frames->animations()) names.push_back(animation.name);
+        return names;
     }
 
     types::Vector2 Sprite2d::getTextureSize() const noexcept

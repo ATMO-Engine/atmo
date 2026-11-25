@@ -28,9 +28,10 @@ namespace atmo::core::resource
     };
 
     /**
-     * @brief The animations of an .atx file, ready to be drawn
+     * @brief The animations of an .atx file or an image, ready to be drawn
      *
      * Every frame is in a single texture called an atlas. A frame is drawn by showing only its region of the atlas.
+     * An image is one animation of one frame, which covers the whole texture.
      */
     class SpriteFrames
     {
@@ -56,7 +57,7 @@ namespace atmo::core::resource
          * @brief Blends the visible layers of every animation and lays the frames out in a grid
          *
          * The edge pixels of a frame are repeated around it, so a smooth texture filter doesn't show the frame next
-         * to it. Animations without frames are left out.
+         * to it. A frame that is alone has no border. Animations without frames are left out.
          *
          * @param image Image to pack
          * @param max_size Largest width and height of the atlas

@@ -127,6 +127,17 @@ end
 | `setModulate(color: Color)`                                | Changes the tint.                                               |
 | `getCustom(): (number, number, number, number)`            | The four numbers given to the shader.                           |
 | `setCustom(x: number, y: number?, z: number?, w: number?)` | Changes them. Missing numbers are 0.                            |
+| `setFlipH(flip: boolean)`                                  | Mirrors the sprite, left to right.                              |
+| `setFlipV(flip: boolean)`                                  | Mirrors the sprite, top to bottom.                              |
+| `play(name: string?): boolean`                             | [Plays an animation](#sprite-animations).                       |
+| `pause()`                                                  | Stays on the current frame until `play`.                        |
+| `stop()`                                                   | Goes back to the first frame and stays there until `play`.      |
+| `isPlaying(): boolean`                                     | Whether an animation is playing.                                |
+| `isFinished(): boolean`                                    | Whether an animation that plays once has ended.                 |
+| `getFrame(): number`                                       | Current frame. The first one is 0.                              |
+| `setFrame(frame: number)`                                  | Changes it. Kept within the frames of the animation.            |
+| `getAnimation(): string`                                   | Name of the animation. Empty without a texture.                 |
+| `getAnimations(): {string}`                                | Names of all the animations of the file.                        |
 
 ```luau
 this:setMaterial("project://assets/wobble.material")
@@ -136,6 +147,21 @@ this:setCustom(0.2)
 
 If the file cannot be loaded, `setMaterial` logs an error and the sprite has no material. See
 [[shaders-and-materials#materials]] for what these values do.
+
+#### Animations {#sprite-animations}
+
+`play` starts another animation from its first frame. Without a name, or with the name of the current animation, it
+resumes it, or starts it again if it has ended. If it is already playing, nothing changes, so `play` can be called every
+frame:
+
+```luau
+function Update(deltaTime)
+    if this:getAnimation() == "attack" and this:isPlaying() then return end
+    this:play("run")
+end
+```
+
+If the animation does not exist, `play` logs a warning, changes nothing and returns `false`.
 
 ### Kinematic2d and Dynamic2d {#bodies}
 

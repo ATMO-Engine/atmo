@@ -1,5 +1,7 @@
 #include "bindings_sprite_entity.hpp"
 
+#include <string>
+
 #include <spdlog/spdlog.h>
 
 #include "luau/bindings/EntityLuauRegistry.hpp"
@@ -77,6 +79,96 @@ namespace atmo::luau
         if (auto *sprite = AliveSprite(state))
             sprite->setCustom(custom);
         return 0;
+    }
+
+    int LuaBindings<core::ecs::entities::Sprite2d>::SetFlipH(lua_State *state)
+    {
+        const bool flip = luaL_checkboolean(state, 2) != 0;
+        if (auto *sprite = AliveSprite(state))
+            sprite->setFlipH(flip);
+        return 0;
+    }
+
+    int LuaBindings<core::ecs::entities::Sprite2d>::SetFlipV(lua_State *state)
+    {
+        const bool flip = luaL_checkboolean(state, 2) != 0;
+        if (auto *sprite = AliveSprite(state))
+            sprite->setFlipV(flip);
+        return 0;
+    }
+
+    int LuaBindings<core::ecs::entities::Sprite2d>::Play(lua_State *state)
+    {
+        const char *name = luaL_optstring(state, 2, "");
+        auto *sprite = AliveSprite(state);
+        lua_pushboolean(state, sprite && sprite->play(name));
+        return 1;
+    }
+
+    int LuaBindings<core::ecs::entities::Sprite2d>::Pause(lua_State *state)
+    {
+        if (auto *sprite = AliveSprite(state))
+            sprite->pause();
+        return 0;
+    }
+
+    int LuaBindings<core::ecs::entities::Sprite2d>::Stop(lua_State *state)
+    {
+        if (auto *sprite = AliveSprite(state))
+            sprite->stop();
+        return 0;
+    }
+
+    int LuaBindings<core::ecs::entities::Sprite2d>::IsPlaying(lua_State *state)
+    {
+        auto *sprite = AliveSprite(state);
+        lua_pushboolean(state, sprite && sprite->isPlaying());
+        return 1;
+    }
+
+    int LuaBindings<core::ecs::entities::Sprite2d>::IsFinished(lua_State *state)
+    {
+        auto *sprite = AliveSprite(state);
+        lua_pushboolean(state, sprite && sprite->isFinished());
+        return 1;
+    }
+
+    int LuaBindings<core::ecs::entities::Sprite2d>::GetFrame(lua_State *state)
+    {
+        auto *sprite = AliveSprite(state);
+        lua_pushinteger(state, sprite ? sprite->getFrame() : 0);
+        return 1;
+    }
+
+    int LuaBindings<core::ecs::entities::Sprite2d>::SetFrame(lua_State *state)
+    {
+        const int frame = luaL_checkinteger(state, 2);
+        if (auto *sprite = AliveSprite(state))
+            sprite->setFrame(frame);
+        return 0;
+    }
+
+    int LuaBindings<core::ecs::entities::Sprite2d>::GetAnimation(lua_State *state)
+    {
+        auto *sprite = AliveSprite(state);
+        const std::string name = sprite ? sprite->getAnimation() : "";
+        lua_pushlstring(state, name.data(), name.size());
+        return 1;
+    }
+
+    int LuaBindings<core::ecs::entities::Sprite2d>::GetAnimations(lua_State *state)
+    {
+        lua_newtable(state);
+        auto *sprite = AliveSprite(state);
+        if (!sprite)
+            return 1;
+
+        int index = 0;
+        for (const std::string &name : sprite->getAnimations()) {
+            lua_pushlstring(state, name.data(), name.size());
+            lua_rawseti(state, -2, ++index);
+        }
+        return 1;
     }
 } // namespace atmo::luau
 

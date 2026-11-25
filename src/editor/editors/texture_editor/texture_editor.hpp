@@ -1,7 +1,10 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 
+#include "core/ecs/entities/2d/sprite_2d/sprite_playback.hpp"
+#include "core/resource/atx/atmo_format.hpp"
 #include "editor/editor_registry.hpp"
 #include "editor/editors/editor.hpp"
 #include "editor/editors/scene_editor/editor_scene_context.hpp"
@@ -85,18 +88,45 @@ namespace atmo::editor
         void setPlaying(bool playing);
 
         /**
-         * @brief Moves the animation forward by as many frames as elapsed at m_fps, called every tick
+         * @brief Plays the selected animation from the current frame, or from the start if it has nothing left to play
+         */
+        void startPlaying();
+
+        /**
+         * @brief Moves the selected animation forward with its own speed and loop mode, called every tick
          *
          * @param deltaTime Seconds since the last tick
          */
         void tickAnimation(float deltaTime);
 
-        static constexpr int DEFAULT_FPS = 60;
-        static constexpr int MAX_FPS = 240;
+        /**
+         * @return nullptr if the canvas is gone
+         */
+        image::extension::AtmoFormat *currentImage();
 
-        int m_fps = DEFAULT_FPS;
+        /**
+         * @return nullptr if the canvas is gone or the image has no animation
+         */
+        const image::extension::Animation *selectedAnimation();
+
+        /**
+         * @brief Adds the row of the animations: their buttons, the name of the selected one and its loop mode
+         */
+        void createAnimationRow(core::ecs::entities::Entity &parent);
+
+        /**
+         * @brief Changes the animations of the image at the end of the frame, then shows them
+         *
+         * The buttons of the animations are replaced, so this can't be done while they are being used.
+         */
+        void changeAnimations(std::function<void(image::extension::AtmoFormat &)> change);
+        void refreshAnimations();
+
+        static constexpr float MIN_FPS = 1.0f;
+        static constexpr float MAX_FPS = 240.0f;
+
         bool m_playing = false;
-        float m_frame_time_accumulator = 0.0f;
+        core::components::SpritePlayback m_playback;
 
         bool m_allLayerVisible = true;
 
@@ -105,6 +135,10 @@ namespace atmo::editor
         std::vector<flecs::entity> m_visibility_label_handles;
         flecs::entity m_canvas_handle;
         flecs::entity m_timeline_handle;
+        flecs::entity m_animation_list_handle;
+        flecs::entity m_animation_name_handle;
+        flecs::entity m_loop_label_handle;
+        flecs::entity m_fps_handle;
         flecs::entity m_viewport_image;
         std::unique_ptr<EditorSceneContext> m_scene_ctx;
         std::vector<std::function<void()>> m_inspector_update_fns;

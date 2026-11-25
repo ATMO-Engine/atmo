@@ -35,13 +35,13 @@ namespace atmo::core::resource
             return { columns, (frame_count + columns - 1) / columns };
         }
 
-        void CopyFrame(SpriteAtlas &atlas, const image::extension::Frame &frame, types::Vector2i frame_size, types::Vector2i origin)
+        void CopyFrame(SpriteAtlas &atlas, const image::extension::Frame &frame, types::Vector2i frame_size, types::Vector2i origin, int border)
         {
             const auto width = static_cast<std::size_t>(atlas.size.x);
 
-            for (int y = -FRAME_BORDER; y < frame_size.y + FRAME_BORDER; ++y) {
+            for (int y = -border; y < frame_size.y + border; ++y) {
                 const auto &row = frame.frame[static_cast<std::size_t>(std::clamp(y, 0, frame_size.y - 1))];
-                for (int x = -FRAME_BORDER; x < frame_size.x + FRAME_BORDER; ++x) {
+                for (int x = -border; x < frame_size.x + border; ++x) {
                     const auto rgba = image::extension::ToRgba8(row[static_cast<std::size_t>(std::clamp(x, 0, frame_size.x - 1))]);
                     const std::size_t pixel = (static_cast<std::size_t>(origin.y + y) * width) + static_cast<std::size_t>(origin.x + x);
                     std::memcpy(atlas.pixels.data() + (pixel * rgba.size()), rgba.data(), rgba.size());
@@ -84,7 +84,8 @@ namespace atmo::core::resource
             throw std::runtime_error("the image has no frame");
 
         const types::Vector2i frame_size{ image.width(), image.height() };
-        const types::Vector2i cell{ frame_size.x + (2 * FRAME_BORDER), frame_size.y + (2 * FRAME_BORDER) };
+        const int border = frame_count > 1 ? FRAME_BORDER : 0;
+        const types::Vector2i cell{ frame_size.x + (2 * border), frame_size.y + (2 * border) };
         const AtlasGrid grid = MakeGrid(frame_count, cell, max_size);
 
         SpriteAtlas atlas;
@@ -98,8 +99,8 @@ namespace atmo::core::resource
 
             SpriteAnimation animation{ .name = source.name, .fps = source.fps, .loop = source.loop, .frames = {} };
             for (const auto &frame : image.renderAnimation(source)) {
-                const types::Vector2i origin{ ((index % grid.columns) * cell.x) + FRAME_BORDER, ((index / grid.columns) * cell.y) + FRAME_BORDER };
-                CopyFrame(atlas, frame, frame_size, origin);
+                const types::Vector2i origin{ ((index % grid.columns) * cell.x) + border, ((index / grid.columns) * cell.y) + border };
+                CopyFrame(atlas, frame, frame_size, origin, border);
                 animation.frames.push_back(
                     { { static_cast<float>(origin.x), static_cast<float>(origin.y) }, { static_cast<float>(frame_size.x), static_cast<float>(frame_size.y) } });
                 ++index;

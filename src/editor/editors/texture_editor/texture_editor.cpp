@@ -2,12 +2,15 @@
 #include <algorithm>
 #include <filesystem>
 #include <format>
+#include <memory>
+#include <utility>
 #include <variant>
 #include "core/ecs/entities/ui/ui.hpp"
 #include "core/ecs/entities/ui/ui_button/ui_button.hpp"
 #include "core/ecs/entities/ui/ui_checkbox/ui_checkbox.hpp"
 #include "core/ecs/entities/ui/ui_image/ui_image.hpp"
 #include "core/ecs/entities/ui/ui_input/ui_number_input/ui_number_input.hpp"
+#include "core/ecs/entities/ui/ui_input/ui_text_input/ui_text_input.hpp"
 #include "core/ecs/entities/ui/ui_label/ui_label.hpp"
 #include "core/ecs/entities/ui/ui_layout.hpp"
 #include "core/ecs/entities/ui/ui_rect/ui_rect.hpp"
@@ -28,6 +31,63 @@
 
 namespace atmo::editor
 {
+    namespace
+    {
+        std::string LoopModeName(image::extension::LoopMode loop)
+        {
+            switch (loop) {
+                case image::extension::LoopMode::Once:
+                    return "Once";
+                case image::extension::LoopMode::Loop:
+                    return "Loop";
+                case image::extension::LoopMode::PingPong:
+                    return "Ping-pong";
+            }
+            return "";
+        }
+
+        image::extension::LoopMode NextLoopMode(image::extension::LoopMode loop)
+        {
+            switch (loop) {
+                case image::extension::LoopMode::Once:
+                    return image::extension::LoopMode::Loop;
+                case image::extension::LoopMode::Loop:
+                    return image::extension::LoopMode::PingPong;
+                case image::extension::LoopMode::PingPong:
+                    return image::extension::LoopMode::Once;
+            }
+            return image::extension::LoopMode::Loop;
+        }
+
+        std::shared_ptr<core::ecs::entities::UILabel> CreateText(const std::string &text, core::ecs::entities::Entity &parent)
+        {
+            auto label = core::ecs::EntityRegistry::Create<core::ecs::entities::UILabel>("Entity::UI::UILabel");
+            label->setText(text);
+            label->setFontSize(12);
+            label->getComponentMutable<core::components::UI>().modulate = core::types::Color::BLACK;
+            label->setParent(parent);
+            return label;
+        }
+
+        /**
+         * @return The button and its label
+         */
+        std::pair<std::shared_ptr<core::ecs::entities::UIButton>, std::shared_ptr<core::ecs::entities::UILabel>>
+        CreateTextButton(const std::string &text, core::ecs::entities::Entity &parent)
+        {
+            auto button = core::ecs::EntityRegistry::Create<core::ecs::entities::UIButton>("Entity::UI::UIRect::UIButton");
+            auto &layout = button->getComponentMutable<core::components::Layout>();
+            button->getComponentMutable<core::components::UIRect>().color = core::types::Color::TRANSPARENT_COL;
+            layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
+            layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
+            layout.padding.left = 12;
+            layout.padding.right = 12;
+            auto label = CreateText(text, *button);
+            button->setParent(parent);
+            return { button, label };
+        }
+    } // namespace
+
     TextureEditor::~TextureEditor()
     {
         if (m_tick_callback != 0)
@@ -455,6 +515,8 @@ namespace atmo::editor
         bottom_panel_layout.child_gap = 8;
         bottom_panel->setParent(*canvas_container);
 
+        createAnimationRow(*bottom_panel);
+
         auto timelineControlsRow = core::ecs::EntityRegistry::Create<core::ecs::entities::UI>("Entity::UI");
         auto &timelineControlsRow_layout = timelineControlsRow->getComponentMutable<core::components::Layout>();
         timelineControlsRow_layout.direction = core::components::Layout::Direction::Horizontal;
@@ -508,22 +570,23 @@ namespace atmo::editor
         fpsLabel->setParent(*animationControlButtonContainer);
 
         auto fpsNumberInput = core::ecs::EntityRegistry::Create<core::ecs::entities::UINumberInput>("Entity::UI::UIInput::UINumberInput");
-        fpsNumberInput->getComponentMutable<core::components::UIInput>().input_type = atmo::core::components::UIInput::InputType::Int;
-        fpsNumberInput->getComponentMutable<core::components::UINumberInput>().value = m_fps;
+        fpsNumberInput->getComponentMutable<core::components::UIInput>().input_type = atmo::core::components::UIInput::InputType::Float;
         fpsNumberInput->setParent(*animationControlButtonContainer);
+        m_fps_handle = fpsNumberInput->getHandle();
 
-        fpsNumberInput->getSignal<int>("IntValueChanged").connect([this](int val) {
-            if (val < 1 || val > MAX_FPS) {
-                spdlog::warn("FPS is not inside 1 - {} bounds, clamped", MAX_FPS);
-                val = common::math::Clamp(val, 1, MAX_FPS);
-            }
-            m_fps = val;
+        fpsNumberInput->getSignal<float>("FloatValueChanged").connect([this](float val) {
+            const image::extension::Animation *animation = selectedAnimation();
+            if (!animation)
+                return;
+            if (val < MIN_FPS || val > MAX_FPS)
+                spdlog::warn("FPS is not inside {} - {} bounds, clamped", MIN_FPS, MAX_FPS);
+            currentImage()->setAnimationPlayback(animation->name, std::clamp(val, MIN_FPS, MAX_FPS), animation->loop);
+
+            core::ecs::entities::UINumberInput fpsInput(core::ecs::EntityRegistry::GetEntityFromId(m_fps_handle));
+            fpsInput.setNumber(animation->fps);
         });
 
-        playBtn->getSignal<>("Pressed").connect([this]() {
-            setPlaying(true);
-            m_frame_time_accumulator = 0.0f;
-        });
+        playBtn->getSignal<>("Pressed").connect([this]() { startPlaying(); });
         pauseBtn->getSignal<>("Pressed").connect([this]() { setPlaying(false); });
         previousFrameBtn->getSignal<>("Pressed").connect([this]() {
             setPlaying(false);
@@ -1391,6 +1454,136 @@ namespace atmo::editor
         timeline.select(image.currentLayer(), image.currentFrameIndex(), false);
 
         refreshAllLayerVisible();
+        refreshAnimations();
+    }
+
+    image::extension::AtmoFormat *TextureEditor::currentImage()
+    {
+        if (!m_canvas_handle.is_alive())
+            return nullptr;
+
+        core::ecs::entities::UIDrawingCanvas canvas(core::ecs::EntityRegistry::GetEntityFromId(m_canvas_handle));
+        return &canvas.getComponentMutable<core::components::UIDrawingCanvas>().image;
+    }
+
+    const image::extension::Animation *TextureEditor::selectedAnimation()
+    {
+        const image::extension::AtmoFormat *current = currentImage();
+        return current && !current->animations().empty() ? &current->animations()[current->currentAnimationIndex()] : nullptr;
+    }
+
+    void TextureEditor::createAnimationRow(core::ecs::entities::Entity &parent)
+    {
+        auto makeRow = [](core::ecs::entities::Entity &rowParent) {
+            auto row = core::ecs::EntityRegistry::Create<core::ecs::entities::UI>("Entity::UI");
+            auto &layout = row->getComponentMutable<core::components::Layout>();
+            layout.direction = core::components::Layout::Direction::Horizontal;
+            layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
+            layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
+            layout.child_alignment.vertical = core::components::Layout::ChildAlignment::Center;
+            layout.child_gap = 8;
+            row->setParent(rowParent);
+            return row;
+        };
+
+        auto row = makeRow(parent);
+        row->getComponentMutable<core::components::Layout>().width.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
+
+        CreateText("Animations", *row);
+        m_animation_list_handle = makeRow(*row)->getHandle();
+
+        auto addBtn = CreateTextButton("+", *row).first;
+        addBtn->getSignal<>("Pressed").connect([this]() {
+            changeAnimations([](image::extension::AtmoFormat &image) {
+                std::size_t nb = image.animations().size() + 1;
+                std::string name = std::format("animation_{}", nb);
+                while (image.findAnimation(name)) name = std::format("animation_{}", ++nb);
+
+                image.addAnimation(name);
+                image.selectAnimation(name);
+            });
+        });
+
+        auto deleteBtn = CreateTextButton("-", *row).first;
+        deleteBtn->getSignal<>("Pressed").connect([this]() {
+            const image::extension::Animation *animation = selectedAnimation();
+            if (animation)
+                changeAnimations([name = animation->name](image::extension::AtmoFormat &image) { image.removeAnimation(name); });
+        });
+
+        auto spacer = core::ecs::EntityRegistry::Create<core::ecs::entities::UI>("Entity::UI");
+        spacer->getComponentMutable<core::components::Layout>().width.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
+        spacer->setParent(*row);
+
+        CreateText("Name", *row);
+        auto nameInput = core::ecs::EntityRegistry::Create<core::ecs::entities::UITextInput>("Entity::UI::UIInput::UITextInput");
+        nameInput->setParent(*row);
+        m_animation_name_handle = nameInput->getHandle();
+        nameInput->getSignal<std::string>("StringValueChanged").connect([this](const std::string &newName) {
+            const image::extension::Animation *animation = selectedAnimation();
+            if (animation)
+                changeAnimations([name = animation->name, newName](image::extension::AtmoFormat &image) { image.renameAnimation(name, newName); });
+        });
+
+        auto [loopBtn, loopLabel] = CreateTextButton("", *row);
+        m_loop_label_handle = loopLabel->getHandle();
+        loopBtn->getSignal<>("Pressed").connect([this]() {
+            const image::extension::Animation *animation = selectedAnimation();
+            if (!animation)
+                return;
+            currentImage()->setAnimationPlayback(animation->name, animation->fps, NextLoopMode(animation->loop));
+            m_playback.restart();
+
+            core::ecs::entities::UILabel loopLabel(core::ecs::EntityRegistry::GetEntityFromId(m_loop_label_handle));
+            loopLabel.setText(LoopModeName(animation->loop));
+        });
+    }
+
+    void TextureEditor::changeAnimations(std::function<void(image::extension::AtmoFormat &)> change)
+    {
+        core::SignalQueue::Enqueue([this, change = std::move(change)]() {
+            image::extension::AtmoFormat *current = currentImage();
+            if (!current)
+                return;
+
+            setPlaying(false);
+            change(*current);
+
+            core::ecs::entities::UIDrawingCanvas canvas(core::ecs::EntityRegistry::GetEntityFromId(m_canvas_handle));
+            canvas.getComponentMutable<core::components::UIDrawingCanvas>().texture_dirty = true;
+            refreshTimeline();
+        });
+    }
+
+    void TextureEditor::refreshAnimations()
+    {
+        const image::extension::Animation *selected = selectedAnimation();
+        if (!selected || !m_animation_list_handle.is_alive() || !m_animation_name_handle.is_alive() || !m_loop_label_handle.is_alive() ||
+            !m_fps_handle.is_alive())
+            return;
+
+        core::ecs::entities::UI list(core::ecs::EntityRegistry::GetEntityFromId(m_animation_list_handle));
+        for (auto &child : list.getChildren()) child.destroy();
+
+        for (const auto &animation : currentImage()->animations()) {
+            auto button = CreateTextButton(animation.name, list).first;
+            auto &rect = button->getComponentMutable<core::components::UIRect>();
+            rect.corner_radius = { 4, 4, 4, 4 };
+            if (&animation == selected)
+                rect.color = core::types::Color("DBEAFE");
+
+            button->getSignal<>("Pressed").connect(
+                [this, name = animation.name]() { changeAnimations([name](image::extension::AtmoFormat &image) { image.selectAnimation(name); }); });
+        }
+
+        core::ecs::entities::UITextInput nameInput(core::ecs::EntityRegistry::GetEntityFromId(m_animation_name_handle));
+        nameInput.setValue(selected->name);
+
+        core::ecs::entities::UILabel loopLabel(core::ecs::EntityRegistry::GetEntityFromId(m_loop_label_handle));
+        loopLabel.setText(LoopModeName(selected->loop));
+
+        core::ecs::entities::UINumberInput fpsInput(core::ecs::EntityRegistry::GetEntityFromId(m_fps_handle));
+        fpsInput.setNumber(selected->fps);
     }
 
     void TextureEditor::stepFrame(int step)
@@ -1422,21 +1615,36 @@ namespace atmo::editor
         canvas.getComponentMutable<core::components::UIDrawingCanvas>().drawing_locked = playing;
     }
 
-    void TextureEditor::tickAnimation(float deltaTime)
+    void TextureEditor::startPlaying()
     {
-        if (!m_playing)
+        const image::extension::Animation *animation = selectedAnimation();
+        if (!animation)
             return;
 
-        const float frameDuration = 1.0f / static_cast<float>(m_fps);
-        m_frame_time_accumulator += deltaTime;
+        m_playback.restart();
+        if (animation->loop == image::extension::LoopMode::Once && currentImage()->currentFrameIndex() + 1 >= animation->frame_nb)
+            stepFrame(1);
+        setPlaying(true);
+    }
 
-        int steps = 0;
-        while (m_frame_time_accumulator >= frameDuration) {
-            m_frame_time_accumulator -= frameDuration;
-            steps++;
+    void TextureEditor::tickAnimation(float deltaTime)
+    {
+        const image::extension::Animation *animation = selectedAnimation();
+        if (!m_playing || !animation)
+            return;
+
+        // The frame can be changed from the timeline while the animation plays
+        const int current = currentImage()->currentFrameIndex();
+        if (m_playback.frame != current) {
+            m_playback.restart();
+            m_playback.frame = current;
         }
-        if (steps > 0)
-            stepFrame(steps);
+
+        const bool finished = m_playback.advance(animation->frame_nb, deltaTime * animation->fps, animation->loop);
+        if (m_playback.frame != current)
+            stepFrame(m_playback.frame - current);
+        if (finished)
+            setPlaying(false);
     }
 
     void TextureEditor::refreshAllLayerVisible()

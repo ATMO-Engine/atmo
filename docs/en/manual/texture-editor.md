@@ -42,17 +42,31 @@ There is no undo.
 
 The first layer of the list is on top.
 
+## Animations {#animations}
+
+An image holds one or more animations. They share the size of the image, and each has its own layers, frames, speed and
+loop mode. A new image has one animation, named `default`. The row above the timeline has a button for each animation:
+press it to select it.
+
+| Control         | Effect                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------ |
+| `+`             | Adds an animation of one blank frame, and selects it                                             |
+| `-`             | Deletes the selected animation with its layers and frames, unless it is the only one             |
+| **Name**        | Name of the selected animation. It cannot be empty, or the name of another one.                  |
+| The last button | Loop mode of the selected animation: Once, Loop, or Ping-pong, which goes back and forth         |
+| **FPS**         | Frames per second of the selected animation, from 1 to 240                                       |
+
 ## Frames {#frames}
 
-Every layer has the same number of frames, up to 255 per animation. In the timeline, press a cell to select its layer and frame.
+Every layer of an animation has the same number of frames, up to 255. In the timeline, press a cell to select its layer
+and frame.
 
-| Button                    | Effect                                                |
-| ------------------------- | ----------------------------------------------------- |
-| **Add Frame**             | Adds a frame at the end                               |
-| **Delete Frame**          | Deletes the current frame, unless it is the only one  |
-| **Play** and **Pause**    | Play the animation. Drawing is locked while it plays. |
-| **Previous** and **Next** | Change the current frame                              |
-| **FPS**                   | Speed of the animation, from 1 to 240                 |
+| Button                    | Effect                                                                                 |
+| ------------------------- | -------------------------------------------------------------------------------------- |
+| **Add Frame**             | Adds a frame at the end                                                                |
+| **Delete Frame**          | Deletes the current frame, unless it is the only one                                   |
+| **Play** and **Pause**    | Play the animation, with its speed and loop mode. Drawing is locked while it plays.    |
+| **Previous** and **Next** | Change the current frame                                                               |
 
 ## Import an image {#import}
 
@@ -72,17 +86,18 @@ the default values.
 | Format                 | Contents                                                                               |
 | ---------------------- | -------------------------------------------------------------------------------------- |
 | `.png`, `.bmp`, `.jpg` | The selected layers, blended. Frames are side by side in a single row: a sprite sheet. |
-| `.atx`                 | The image with its layers and frames                                                   |
+| `.atx`                 | The image with its animations, layers and frames                                       |
 
-A sprite sheet can be imported again with the same frame size. `.jpg` has no transparency.
+A sprite sheet only has the selected animation. It can be imported again with the same frame size. `.jpg` has no
+transparency.
 
-**Save** writes the open file. If it is an image, it becomes a sprite sheet of all the layers, and its layers and frames
-are lost.
+**Save** writes the open file. If it is an image, it becomes a sprite sheet of all the layers of the selected animation,
+and everything else is lost.
 
 ## Use the image in a game {#use}
 
-Export it to `.png` and write its path in `texture_path`: see [[page:entities#sprite2d]]. Sprites cannot use `.atx` files, and
-do not animate sprite sheets.
+Write the path of an `.atx` file or an image in `texture_path`: see [[page:entities#sprite2d]]. The name of an animation
+goes in `animation`. An image is drawn whole: to animate a sprite sheet, import it and export it to `.atx`.
 
 ## File explorer {#file-explorer}
 
@@ -97,8 +112,8 @@ The file explorer lists the files of the project. Select a file or a folder, the
 
 ## The .atx format {#atx}
 
-An `.atx` file holds animations. They share the size of their frames, and each has its own layers, number of frames and
-speed. An image drawn in the texture editor has one animation, named `default`.
+An `.atx` file holds [animations](#animations). They share the size of their frames, and each has its own layers, number
+of frames, speed and loop mode.
 
 All numbers are little-endian. The file starts with:
 

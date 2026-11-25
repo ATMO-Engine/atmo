@@ -42,6 +42,39 @@ namespace atmo::luau
             lua_pushcfunction(state, SetCustom, "Sprite2d.setCustom");
             lua_setfield(state, -2, "setCustom");
 
+            lua_pushcfunction(state, SetFlipH, "Sprite2d.setFlipH");
+            lua_setfield(state, -2, "setFlipH");
+
+            lua_pushcfunction(state, SetFlipV, "Sprite2d.setFlipV");
+            lua_setfield(state, -2, "setFlipV");
+
+            lua_pushcfunction(state, Play, "Sprite2d.play");
+            lua_setfield(state, -2, "play");
+
+            lua_pushcfunction(state, Pause, "Sprite2d.pause");
+            lua_setfield(state, -2, "pause");
+
+            lua_pushcfunction(state, Stop, "Sprite2d.stop");
+            lua_setfield(state, -2, "stop");
+
+            lua_pushcfunction(state, IsPlaying, "Sprite2d.isPlaying");
+            lua_setfield(state, -2, "isPlaying");
+
+            lua_pushcfunction(state, IsFinished, "Sprite2d.isFinished");
+            lua_setfield(state, -2, "isFinished");
+
+            lua_pushcfunction(state, GetFrame, "Sprite2d.getFrame");
+            lua_setfield(state, -2, "getFrame");
+
+            lua_pushcfunction(state, SetFrame, "Sprite2d.setFrame");
+            lua_setfield(state, -2, "setFrame");
+
+            lua_pushcfunction(state, GetAnimation, "Sprite2d.getAnimation");
+            lua_setfield(state, -2, "getAnimation");
+
+            lua_pushcfunction(state, GetAnimations, "Sprite2d.getAnimations");
+            lua_setfield(state, -2, "getAnimations");
+
             ChainTable(state, LuaBindings<atmo::core::ecs::entities::Entity>::name, "__methods");
 
             lua_setfield(state, -2, "__methods");
@@ -67,5 +100,16 @@ namespace atmo::luau
         static int SetModulate(lua_State *state);
         static int GetCustom(lua_State *state);
         static int SetCustom(lua_State *state);
+        static int SetFlipH(lua_State *state);
+        static int SetFlipV(lua_State *state);
+        static int Play(lua_State *state);
+        static int Pause(lua_State *state);
+        static int Stop(lua_State *state);
+        static int IsPlaying(lua_State *state);
+        static int IsFinished(lua_State *state);
+        static int GetFrame(lua_State *state);
+        static int SetFrame(lua_State *state);
+        static int GetAnimation(lua_State *state);
+        static int GetAnimations(lua_State *state);
     };
 } // namespace atmo::luau

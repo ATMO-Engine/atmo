@@ -16,7 +16,7 @@ data: this is what the inspector shows and what scene files store.
 | ---------------------- | -------------------------------------------------- | ----------------------------------------------------- |
 | [[Entity]]             | None                                               | Groups other entities                                 |
 | [[Entity2d]]           | [Transform2d](#transform2d)                        | Something with a place in the world                   |
-| [[entities::Sprite2d]] | [Transform2d](#transform2d), [Sprite2d](#sprite2d) | Draws an image                                        |
+| [[entities::Sprite2d]] | [Transform2d](#transform2d), [Sprite2d](#sprite2d) | Draws an image or an animation                        |
 | [[Camera2d]]           | [Transform2d](#transform2d), [CameraData](#camera) | Chooses the part of the world that is shown           |
 | [[Static2d]]           | [Transform2d](#transform2d), [Body2dData](#body)   | Physics body that does not move: see [[page:physics]] |
 | [[Dynamic2d]]          | [Transform2d](#transform2d), [Body2dData](#body)   | Physics body moved by the simulation                  |
@@ -44,15 +44,30 @@ turn or scale with its parent: a child at (10, 0) of a parent that is rotated by
 
 ## Sprite2d {#sprite2d}
 
-| Field           | Default      | Description                                                  |
-| --------------- | ------------ | ------------------------------------------------------------ |
-| `texture_path`  | Empty        | Image to draw, centered on the entity, at its size in pixels |
-| `modulate`      | White        | Color the image is multiplied by, including its opacity      |
-| `material_path` | Empty        | [[shaders-and-materials#materials\|Material]] to draw with   |
-| `custom`        | (0, 0, 0, 0) | Four numbers for the material                                |
+| Field              | Default      | Description                                                                         |
+| ------------------ | ------------ | ----------------------------------------------------------------------------------- |
+| `texture_path`     | Empty        | Image or `.atx` file to draw, centered on the entity, at its size in pixels         |
+| `modulate`         | White        | Color the image is multiplied by, including its opacity                             |
+| `material_path`    | Empty        | [[shaders-and-materials#materials\|Material]] to draw with                          |
+| `custom`           | (0, 0, 0, 0) | Four numbers for the material                                                       |
+| `flip_h`, `flip_v` | No           | Mirror the image, left to right or top to bottom                                    |
+| `animation`        | Empty        | Animation to show. Empty for the first one of the file.                             |
+| `autoplay`         | Yes          | Whether the animation starts by itself                                              |
+| `speed_scale`      | 1            | 2 plays twice as fast, 0 does not move                                              |
+| `fps`              | 0            | Frames per second. 0 for the speed of the file.                                     |
+| `loop`             | -1           | 0 plays once, 1 loops, 2 goes back and forth. -1 does what the file says.           |
 
 Use [[projects#project-paths|project:// paths]]. A sprite without a texture draws nothing. Textures are smooth by
 default; for pixel art, see [[screen-sizes#texture-filter]].
+
+### Animations {#sprite-animations}
+
+[[texture-editor|.atx files]] hold animations. An image is a single animation of one frame, so it has nothing to play.
+
+- An unknown animation name logs a warning and changes nothing. If no animation was shown yet, the first one is.
+- Changing `animation` starts the new one from its first frame.
+- The scene editor shows the first frame.
+- Scripts play animations with the [[luau-api#sprite2d|Sprite2d methods]].
 
 ## CameraData {#camera}
 

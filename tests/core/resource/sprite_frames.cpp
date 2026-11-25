@@ -8,6 +8,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "SDL3/SDL_surface.h"
 #include "core/resource/resource_manager.hpp"
 #include "core/resource/sprite_frames.hpp"
 #include "server/rendering/rendering_server.hpp"
@@ -98,6 +99,51 @@ TEST_CASE("animations without frames are left out of the atlas", "[resource][atx
     REQUIRE(atlas.animations[0].name == "run");
 
     REQUIRE_THROWS_AS(SpriteFrames::PackAtlas(MakeImage(4, 2, 0, 0)), std::runtime_error);
+}
+
+TEST_CASE("a frame that is alone covers the whole atlas", "[resource][atx]")
+{
+    const SpriteAtlas atlas = SpriteFrames::PackAtlas(MakeImage(4, 2, 0, 1));
+    REQUIRE(atlas.size.x == 4);
+    REQUIRE(atlas.size.y == 2);
+
+    const Rect2 &region = atlas.animations[0].frames[0];
+    REQUIRE(region.position.x == 0.0f);
+    REQUIRE(region.position.y == 0.0f);
+    REQUIRE(region.size.x == 4.0f);
+    REQUIRE(region.size.y == 2.0f);
+}
+
+TEST_CASE("an image is one animation of one frame", "[resource][atx]")
+{
+    auto &server = RenderingServer::Instance();
+    REQUIRE(server.init({ .platform = atmo::server::rendering::PlatformKind::Null, .render_thread = false }));
+
+    const auto path = (std::filesystem::temp_directory_path() / "atmo_sprite_frames_test.bmp").string();
+    SDL_Surface *surface = SDL_CreateSurface(6, 3, SDL_PIXELFORMAT_RGBA32);
+    REQUIRE(surface);
+    REQUIRE(SDL_SaveBMP(surface, path.c_str()));
+    SDL_DestroySurface(surface);
+    {
+        auto &resources = ResourceManager::GetInstance();
+        auto frames = resources.getResource<SpriteFrames>(path);
+        REQUIRE(frames);
+        REQUIRE(frames->texture() == resources.getResource<Texture2d>(path));
+        REQUIRE(frames->frameSize().x == 6);
+        REQUIRE(frames->frameSize().y == 3);
+        REQUIRE(frames->animations().size() == 1);
+        REQUIRE(frames->animations()[0].name == DEFAULT_ANIMATION_NAME);
+        REQUIRE(frames->animations()[0].frames.size() == 1);
+
+        const Rect2 &region = frames->animations()[0].frames[0];
+        REQUIRE(region.position.x == 0.0f);
+        REQUIRE(region.position.y == 0.0f);
+        REQUIRE(region.size.x == 6.0f);
+        REQUIRE(region.size.y == 3.0f);
+    }
+
+    std::filesystem::remove(path);
+    server.shutdown();
 }
 
 TEST_CASE("the resource manager loads .atx files", "[resource][atx]")

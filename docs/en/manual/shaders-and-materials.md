@@ -75,6 +75,12 @@ sprite:getMaterial():set("strength", 0.02)
 
 A material is shared, so the change applies to every sprite using it.
 
+::: warning
+When an `.atx` file has several frames, they are in one texture, and `uv` only covers the part of the current frame
+instead of going from 0 to 1. Materials that use `uv` for a gradient or a mask do not work on it yet. With `flip_h` or
+`flip_v`, `uv` is also reversed.
+:::
+
 ## Post-processing {#post-processing}
 
 A struct implementing `atmo::IViewportMaterial` receives an `atmo::ViewportFragment`: `uv`, `screen_position`,
