@@ -19,6 +19,7 @@
 #include "core/event/events/progress_tick_event/progress_tick_event.hpp"
 #include "core/input/input_manager.hpp"
 #include "core/types.hpp"
+#include "editor/animation_utils.hpp"
 #include "editor/editor_entities/ui_color_picker/ui_color_picker.hpp"
 #include "editor/editor_entities/ui_drawing_canvas/ui_drawing_canvas.hpp"
 #include "editor/editor_entities/ui_file_explorer/ui_file_explorer.hpp"
@@ -33,32 +34,6 @@ namespace atmo::editor
 {
     namespace
     {
-        std::string LoopModeName(image::extension::LoopMode loop)
-        {
-            switch (loop) {
-                case image::extension::LoopMode::Once:
-                    return "Once";
-                case image::extension::LoopMode::Loop:
-                    return "Loop";
-                case image::extension::LoopMode::PingPong:
-                    return "Ping-pong";
-            }
-            return "";
-        }
-
-        image::extension::LoopMode NextLoopMode(image::extension::LoopMode loop)
-        {
-            switch (loop) {
-                case image::extension::LoopMode::Once:
-                    return image::extension::LoopMode::Loop;
-                case image::extension::LoopMode::Loop:
-                    return image::extension::LoopMode::PingPong;
-                case image::extension::LoopMode::PingPong:
-                    return image::extension::LoopMode::Once;
-            }
-            return image::extension::LoopMode::Loop;
-        }
-
         std::shared_ptr<core::ecs::entities::UILabel> CreateText(const std::string &text, core::ecs::entities::Entity &parent)
         {
             auto label = core::ecs::EntityRegistry::Create<core::ecs::entities::UILabel>("Entity::UI::UILabel");

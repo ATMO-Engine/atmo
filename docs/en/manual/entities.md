@@ -54,8 +54,7 @@ turn or scale with its parent: a child at (10, 0) of a parent that is rotated by
 | `animation`        | Empty        | Animation to show. Empty for the first one of the file.                             |
 | `autoplay`         | Yes          | Whether the animation starts by itself                                              |
 | `speed_scale`      | 1            | 2 plays twice as fast, 0 does not move                                              |
-| `fps`              | 0            | Frames per second. 0 for the speed of the file.                                     |
-| `loop`             | -1           | 0 plays once, 1 loops, 2 goes back and forth. -1 does what the file says.           |
+| `animations`       | Empty        | [Settings](#sprite-animations) of each animation                                    |
 
 Use [[projects#project-paths|project:// paths]]. A sprite without a texture draws nothing. Textures are smooth by
 default; for pixel art, see [[screen-sizes#texture-filter]].
@@ -68,6 +67,16 @@ default; for pixel art, see [[screen-sizes#texture-filter]].
 - Changing `animation` starts the new one from its first frame.
 - The scene editor shows the first frame.
 - Scripts play animations with the [[luau-api#sprite2d|Sprite2d methods]].
+
+Each animation has a speed and a loop mode in its file. A sprite can change them for itself, so several sprites can share a
+file. In the inspector, `animations` lists the animations of the file: open one to change it, and press **Reset** to go back
+to the value of the file. A scene file only stores what is changed:
+
+```json
+"animations": { "attack": { "fps": 20, "loop": "once" } }
+```
+
+`loop` is `once`, `loop` or `ping_pong`. Settings of an animation that is not in the file log a warning and do nothing.
 
 ## CameraData {#camera}
 

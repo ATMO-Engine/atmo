@@ -463,6 +463,7 @@ namespace atmo::editor
         component_viewport_container_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
         component_viewport_container_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
         component_viewport_container_layout.direction = core::components::Layout::Direction::Vertical;
+        component_viewport_container_layout.clip.vertical = true;
         component_viewport_container_layout.child_alignment.horizontal = core::components::Layout::ChildAlignment::Start;
         component_viewport_container_layout.child_alignment.vertical = core::components::Layout::ChildAlignment::Start;
         component_viewport_container_layout.padding = { 0, 0, 8, 8 };

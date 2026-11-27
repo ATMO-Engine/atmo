@@ -122,9 +122,6 @@ namespace atmo::editor
         void changeAnimations(std::function<void(image::extension::AtmoFormat &)> change);
         void refreshAnimations();
 
-        static constexpr float MIN_FPS = 1.0f;
-        static constexpr float MAX_FPS = 240.0f;
-
         bool m_playing = false;
         core::components::SpritePlayback m_playback;
 

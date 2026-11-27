@@ -16,6 +16,7 @@
 #include "core/resource/atx/atmo_format.hpp"
 #include "server/rendering/rendering_server.hpp"
 
+using atmo::core::components::SpriteAnimations;
 using atmo::core::components::SpritePlayback;
 using atmo::core::ecs::EntityRegistry;
 using atmo::core::ecs::entities::Entity;
@@ -236,7 +237,7 @@ TEST_CASE("the fields of a sprite replace the settings of its file", "[sprite]")
     SECTION("animation and loop")
     {
         fields.animation = "attack";
-        fields.loop = static_cast<int>(LoopMode::Loop);
+        fields.animations.entries["attack"].loop = LoopMode::Loop;
         for (int i = 0; i < 3; ++i) world.tick();
         REQUIRE(sprite.getAnimation() == "attack");
         REQUIRE(sprite.getFrame() == 0);
@@ -245,10 +246,22 @@ TEST_CASE("the fields of a sprite replace the settings of its file", "[sprite]")
 
     SECTION("speed")
     {
-        fields.fps = FPS * 2.0f;
+        fields.animations.entries["idle"].fps = FPS * 2.0f;
         fields.speed_scale = 0.25f;
         world.tick();
         REQUIRE(sprite.getFrame() == 0);
+        world.tick();
+        REQUIRE(sprite.getFrame() == 1);
+    }
+
+    SECTION("only the animation that has settings")
+    {
+        fields.animations.entries["idle"].fps = FPS / 2.0f;
+        fields.animations.entries["missing"].fps = FPS;
+        world.tick();
+        REQUIRE(sprite.getFrame() == 0);
+
+        REQUIRE(sprite.play("attack"));
         world.tick();
         REQUIRE(sprite.getFrame() == 1);
     }
@@ -262,6 +275,42 @@ TEST_CASE("the fields of a sprite replace the settings of its file", "[sprite]")
         REQUIRE(sprite.getAnimation() == "attack");
         REQUIRE(sprite.getFrame() == 2);
     }
+}
+
+TEST_CASE("a sprite only keeps the settings that are not those of its file", "[sprite]")
+{
+    const atmo::core::resource::SpriteAnimation file{ .name = "attack", .fps = FPS, .loop = LoopMode::Once };
+    SpriteAnimations animations;
+    REQUIRE(animations.fps(file) == FPS);
+    REQUIRE(animations.loop(file) == LoopMode::Once);
+
+    animations.set(file, { .fps = 20.0f, .loop = LoopMode::Once });
+    REQUIRE(animations.fps(file) == 20.0f);
+    REQUIRE_FALSE(animations.get("attack").loop);
+
+    animations.set(file, { .fps = FPS, .loop = LoopMode::Loop });
+    REQUIRE(animations.loop(file) == LoopMode::Loop);
+    REQUIRE_FALSE(animations.get("attack").fps);
+
+    animations.set(file, { .fps = FPS });
+    REQUIRE(animations.entries.empty());
+}
+
+TEST_CASE("the settings of the animations are saved with a sprite", "[sprite]")
+{
+    atmo::core::components::Sprite2d sprite;
+    REQUIRE_FALSE(glz::read_json(sprite, R"({"animations":{"attack":{"fps":20,"loop":"once"},"run":{"loop":"ping_pong"}}})"));
+    REQUIRE(sprite.animations.get("attack").fps == 20.0f);
+    REQUIRE(sprite.animations.get("attack").loop == LoopMode::Once);
+    REQUIRE_FALSE(sprite.animations.get("run").fps);
+    REQUIRE(sprite.animations.get("run").loop == LoopMode::PingPong);
+
+    const std::string json = glz::write_json(sprite).value_or("");
+    REQUIRE(json.contains(R"("animations":{"attack":{"fps":20,"loop":"once"},"run":{"loop":"ping_pong"}})"));
+
+    REQUIRE_FALSE(glz::read_json(sprite, R"({"animations":{"run":{"fps":6}}})"));
+    REQUIRE(sprite.animations.entries.size() == 1);
+    REQUIRE_FALSE(sprite.animations.get("run").loop);
 }
 
 TEST_CASE("a sprite doesn't move in the scene editor", "[sprite]")

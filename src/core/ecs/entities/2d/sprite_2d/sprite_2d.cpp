@@ -56,12 +56,9 @@ namespace atmo::core::ecs::entities
             if (!animation || !sprite.m_playing)
                 return false;
 
-            const float fps = sprite.fps > 0.0f ? sprite.fps : animation->fps;
-            const bool file_loop = sprite.loop < 0 || sprite.loop > static_cast<int>(image::extension::LoopMode::PingPong);
-            const auto loop = file_loop ? animation->loop : static_cast<image::extension::LoopMode>(sprite.loop);
-
+            const float frames = delta_time * sprite.animations.fps(*animation) * sprite.speed_scale;
             const int previous = sprite.m_playback.frame;
-            const bool finished = sprite.m_playback.advance(static_cast<int>(animation->frames.size()), delta_time * fps * sprite.speed_scale, loop);
+            const bool finished = sprite.m_playback.advance(static_cast<int>(animation->frames.size()), frames, sprite.animations.loop(*animation));
             if (sprite.m_playback.frame != previous)
                 sprite.m_dirty = true;
             return finished;
@@ -90,6 +87,10 @@ namespace atmo::core::ecs::entities
                 return;
             sprite.texture_size = { static_cast<float>(sprite.m_frames->frameSize().x), static_cast<float>(sprite.m_frames->frameSize().y) };
             SelectAnimation(sprite);
+
+            for (const auto &[name, settings] : sprite.animations.entries)
+                if (!sprite.m_frames->findAnimation(name))
+                    spdlog::warn("Sprite {} has settings for an unknown animation {}", sprite.texture_path, name);
         }
 
         /**

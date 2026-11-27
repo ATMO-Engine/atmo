@@ -6,6 +6,7 @@
 #include <vector>
 #include "SDL3/SDL_rect.h"
 #include "core/ecs/entities/2d/entity_2d.hpp"
+#include "core/ecs/entities/2d/sprite_2d/sprite_animations.hpp"
 #include "core/ecs/entities/2d/sprite_2d/sprite_playback.hpp"
 #include "core/ecs/entity_registry.hpp"
 #include "core/resource/material.hpp"
@@ -29,8 +30,7 @@ namespace atmo::core::components
         std::string prev_animation;
         bool autoplay = true;
         float speed_scale = 1.0f;
-        float fps = 0.0f;
-        int loop = -1;
+        SpriteAnimations animations;
         std::shared_ptr<resource::SpriteFrames> m_frames;
         std::size_t m_animation = 0;
         SpritePlayback m_playback;
@@ -61,9 +61,7 @@ template <> struct atmo::meta::ComponentMeta<atmo::core::components::Sprite2d> {
         atmo::meta::field<&atmo::core::components::Sprite2d::animation>("animation").withTooltip("Name of the animation, empty for the first one"),
         atmo::meta::field<&atmo::core::components::Sprite2d::autoplay>("autoplay"),
         atmo::meta::field<&atmo::core::components::Sprite2d::speed_scale>("speed_scale"),
-        atmo::meta::field<&atmo::core::components::Sprite2d::fps>("fps").withTooltip("Frames per second, 0 for the speed of the file"),
-        atmo::meta::field<&atmo::core::components::Sprite2d::loop>("loop").withTooltip(
-            "-1 for the mode of the file, 0 to play once, 1 to loop, 2 to go back and forth"));
+        atmo::meta::field<&atmo::core::components::Sprite2d::animations>("animations").withWidget("sprite_animations").skipFlecs());
 };
 
 namespace atmo::core::ecs::entities
