@@ -671,7 +671,7 @@ namespace atmo::editor
         create_entity_bg_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::PERCENT;
         create_entity_bg_layout.height.size = 0.75f;
         create_entity_bg_layout.direction = core::components::Layout::Direction::Vertical;
-        create_entity_bg_layout.padding = { 8, 8, 8, 8 };
+        create_entity_bg_layout.padding = { 0, 0, 8, 0 };
         create_entity_bg_layout.child_gap = 8;
         create_entity_bg_rect.color = core::types::Color("#F8F9FC");
         create_entity_bg->setParent(*create_entity_popup);
@@ -688,6 +688,7 @@ namespace atmo::editor
         create_entity_top_bar_layout.height.size = core::components::Layout::SizingAxis::MinMax{ 32.0f, 32.0f };
         create_entity_top_bar_layout.child_alignment.horizontal = core::components::Layout::ChildAlignment::Center;
         create_entity_top_bar_layout.child_alignment.vertical = core::components::Layout::ChildAlignment::Center;
+        create_entity_top_bar_layout.padding = { 8, 8, 0, 0 };
         create_entity_top_bar->setParent(*create_entity_bg);
 
         auto label = core::ecs::EntityRegistry::Create<core::ecs::entities::UILabel>("Entity::UI::UILabel");
@@ -731,8 +732,9 @@ namespace atmo::editor
         auto &entity_creation_button_list_layout = entity_creation_button_list->getComponentMutable<core::components::Layout>();
 
         entity_creation_button_list_layout.direction = core::components::Layout::Direction::Vertical;
-        entity_creation_button_list_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
-        entity_creation_button_list_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
+        entity_creation_button_list_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
+        entity_creation_button_list_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
+        entity_creation_button_list_layout.padding = { 8, 8, 0, 8 };
         entity_creation_button_list_layout.child_gap = 8;
         entity_creation_button_list_layout.clip.vertical = true;
         entity_creation_button_list_layout.clip.horizontal = true;
