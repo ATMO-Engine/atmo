@@ -9,6 +9,7 @@
 #include "core/ecs/entities/entity.hpp"
 #include "core/ecs/entity_registry.hpp"
 #include "core/types.hpp"
+#include "impl/clay_scroller.hpp"
 #include "impl/clay_types.hpp"
 #include "meta/meta.hpp"
 #include "server/rendering/rid.hpp"
@@ -24,6 +25,7 @@ namespace atmo::core::components
         server::rendering::CanvasItemRid ui_item;
         Clay_Context *clay_context = nullptr;
         Clay_Arena clay_arena{};
+        impl::ClayScroller scroller;
         std::optional<std::function<void()>> close_callback;
         bool headless = false;
     };
@@ -62,8 +64,6 @@ namespace atmo::core::ecs::entities
         types::Vector2 getDPIScale() const noexcept;
 
         void onClose(std::function<void()> callback);
-
-        void primeScrollContainers();
 
     private:
         void draw(components::Window &window, float delta_time);

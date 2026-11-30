@@ -80,6 +80,7 @@ namespace atmo::editor
         flecs::entity m_selected_entity;
         std::unordered_map<flecs::entity_t, flecs::entity> m_tree_buttons;
         flecs::entity m_viewport_image;
+        flecs::entity m_viewport_area;
         std::unique_ptr<EditorSceneContext> m_scene_ctx;
         std::vector<std::function<void()>> m_inspector_update_fns;
     };

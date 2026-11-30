@@ -87,8 +87,10 @@ namespace atmo::editor
                     ctx->tick(evt->delta_time);
                 }
 
+                const bool over_viewport = m_viewport_area.is_alive() && core::ecs::entities::UI(m_viewport_area).isPointerOver();
+
                 auto [scroll, scroll_dt] = core::InputManager::GetScrollDelta("ui_scroll");
-                if (scroll.x != 0.0f || scroll.y != 0.0f) {
+                if (over_viewport && (scroll.x != 0.0f || scroll.y != 0.0f)) {
 #if defined(__APPLE__)
                     const bool ctrl_held = SDL_GetModState() & SDL_KMOD_GUI;
 #else
@@ -103,7 +105,7 @@ namespace atmo::editor
                 }
 
                 float pinch = core::InputManager::GetPinchScale("ui_pinch");
-                if (pinch != 0.0f)
+                if (over_viewport && pinch != 0.0f)
                     ctx->zoom(pinch, { ctx->getWidth() * 0.5f, ctx->getHeight() * 0.5f });
 
                 for (auto &fn : m_inspector_update_fns) fn();
@@ -216,22 +218,13 @@ namespace atmo::editor
 
         for (auto &entity_ti : ti_vector) {
             auto child_UI = core::ecs::EntityRegistry::Create<core::ecs::entities::UIFoldableTreeItem>("Entity::UI::UIRect::UIFoldableTreeItem");
-            auto &child_UI_layout = child_UI->getComponentMutable<core::components::Layout>();
-            auto &child_UI_rect = child_UI->getComponentMutable<core::components::UIRect>();
             auto title_button = child_UI->getTitleButton();
-            auto &title_button_rect = title_button.getComponentMutable<core::components::UIRect>();
-            auto &title_button_comp = title_button.getComponentMutable<core::components::UIButton>();
             auto title_label = core::ecs::EntityRegistry::Create<core::ecs::entities::UILabel>("Entity::UI::UILabel");
 
-            title_button_rect.color = core::types::Color::TRANSPARENT_COL;
-            child_UI_rect.color = core::types::Color::TRANSPARENT_COL;
-            child_UI_layout.direction = core::components::Layout::Direction::Vertical;
-            child_UI_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
-            child_UI_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
-            child_UI_layout.height.size = core::components::Layout::SizingAxis::MinMax{ 24.0f, 0.0f };
-            child_UI_layout.child_alignment.horizontal = core::components::Layout::ChildAlignment::Start;
-            child_UI_layout.child_alignment.vertical = core::components::Layout::ChildAlignment::Start;
-            child_UI_layout.child_gap = 8;
+            child_UI->getComponentMutable<core::components::UIFoldableTreeItem>().show_guides = false;
+            auto &children_layout = child_UI->getChildContainer().getComponentMutable<core::components::Layout>();
+            children_layout.child_gap = 8;
+            children_layout.padding.top = 4;
             child_UI->setParent(parent);
             title_label->setText(entity_ti.second->name);
             title_label->getComponentMutable<core::components::UI>().modulate = core::types::Color::BLACK;
@@ -487,7 +480,9 @@ namespace atmo::editor
         auto &middle_panel_spacer_layout = middle_panel_spacer->getComponentMutable<core::components::Layout>();
 
         middle_panel_spacer_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
+        middle_panel_spacer_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
         middle_panel_spacer->setParent(*scene_editor_container);
+        m_viewport_area = middle_panel_spacer->getHandle();
 
         createRightPanel(*scene_editor_container);
 
@@ -518,7 +513,6 @@ namespace atmo::editor
     }
 
     struct TreeRowEntities {
-        core::ecs::entities::Entity container;
         core::ecs::entities::Entity ui;
         core::ecs::entities::Entity title_label;
         core::ecs::entities::Entity add_child_button;
@@ -527,120 +521,52 @@ namespace atmo::editor
         core::ecs::entities::Entity close_button;
     };
 
+    core::ecs::entities::Entity makeTreeRowButton(const std::string &icon_path, core::ecs::entities::Entity parent)
+    {
+        auto button = core::ecs::EntityRegistry::Create<core::ecs::entities::UIButton>("Entity::UI::UIRect::UIButton");
+        auto icon = core::ecs::EntityRegistry::Create<core::ecs::entities::UIImage>("Entity::UI::UIImage");
+        button->getComponentMutable<core::components::UIRect>().color = core::types::Color::TRANSPARENT_COL;
+        auto &button_layout = button->getComponentMutable<core::components::Layout>();
+        button_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
+        button_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
+        button_layout.aspect_ratio = { 1.0f, 1.0f };
+        icon->setTexturePath(icon_path);
+        icon->getComponentMutable<core::components::UI>().modulate = core::types::Color::BLACK;
+        auto &icon_layout = icon->getComponentMutable<core::components::Layout>();
+        icon_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::FIXED;
+        icon_layout.width.size = core::components::Layout::SizingAxis::MinMax{ 12.0f, 12.0f };
+        icon_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::FIXED;
+        icon_layout.height.size = core::components::Layout::SizingAxis::MinMax{ 12.0f, 12.0f };
+        icon->setParent(*button);
+        button->setParent(parent);
+        return *button;
+    }
+
     TreeRowEntities createTreeEntity(core::ecs::entities::Entity entity, core::ecs::entities::Entity parent)
     {
-        auto child_container = core::ecs::EntityRegistry::Create<core::ecs::entities::UI>("Entity::UI");
-        auto child_container_layout = child_container->getComponentMutable<core::components::Layout>();
         auto child_UI = core::ecs::EntityRegistry::Create<core::ecs::entities::UIFoldableTreeItem>("Entity::UI::UIRect::UIFoldableTreeItem");
-        auto &child_UI_layout = child_UI->getComponentMutable<core::components::Layout>();
-        auto &child_UI_rect = child_UI->getComponentMutable<core::components::UIRect>();
-        auto child_ui_btn = child_UI->getTitleButton();
-        auto &child_ui_btn_rect = child_ui_btn.getComponentMutable<core::components::UIRect>();
         auto title_label = core::ecs::EntityRegistry::Create<core::ecs::entities::UILabel>("Entity::UI::UILabel");
 
-        child_UI_rect.color = core::types::Color::TRANSPARENT_COL;
-        child_container_layout.direction = core::components::Layout::Direction::Vertical;
-        child_container_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
-        child_container_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
-        child_container_layout.height.size = core::components::Layout::SizingAxis::MinMax{ 26.0f, 0.0f };
-        child_container_layout.child_alignment.horizontal = core::components::Layout::ChildAlignment::Start;
-        child_container_layout.child_alignment.vertical = core::components::Layout::ChildAlignment::Center;
-        child_UI_layout.direction = core::components::Layout::Direction::Vertical;
-        child_UI_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
-        child_UI_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
-        child_UI_layout.height.size = core::components::Layout::SizingAxis::MinMax{ 24.0f, 0.0f };
-        child_UI_layout.child_alignment.horizontal = core::components::Layout::ChildAlignment::Start;
-        child_UI_layout.child_alignment.vertical = core::components::Layout::ChildAlignment::Center;
-        child_UI_layout.child_gap = 8;
-        child_ui_btn_rect.color = core::types::Color::TRANSPARENT_COL;
-        child_UI->setParent(*child_container);
-        child_container->setParent(parent);
+        child_UI->setParent(parent);
         title_label->setText(std::string(entity.name()));
         title_label->setFontSize(12);
         title_label->getComponentMutable<core::components::UI>().modulate = core::types::Color::BLACK;
-        title_label->setParent(child_ui_btn);
+        title_label->setParent(child_UI->getTitleButton());
 
-        auto add_child_entity_btn = core::ecs::EntityRegistry::Create<core::ecs::entities::UIButton>("Entity::UI::UIRect::UIButton");
-        auto add_child_entity_icon = core::ecs::EntityRegistry::Create<core::ecs::entities::UIImage>("Entity::UI::UIImage");
-        auto &add_child_entity_btn_rect = add_child_entity_btn->getComponentMutable<core::components::UIRect>();
-        add_child_entity_btn_rect.color = core::types::Color::TRANSPARENT_COL;
-        auto &add_child_entity_btn_layout = add_child_entity_btn->getComponentMutable<core::components::Layout>();
-        add_child_entity_btn->getComponentMutable<core::components::UI>().visible = true;
-        add_child_entity_btn_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
-        add_child_entity_btn_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
-        add_child_entity_btn_layout.aspect_ratio = { 1.0f, 1.0f };
-        add_child_entity_icon->setTexturePath("project://assets/icons/plus.svg");
-        add_child_entity_icon->getComponentMutable<core::components::UI>().modulate = core::types::Color::BLACK;
-        add_child_entity_icon->getComponentMutable<core::components::Layout>().width.type = core::components::Layout::SizingAxis::SizingAxisType::FIXED;
-        add_child_entity_icon->getComponentMutable<core::components::Layout>().width.size = core::components::Layout::SizingAxis::MinMax{ 12.0f, 12.0f };
-        add_child_entity_icon->getComponentMutable<core::components::Layout>().height.type = core::components::Layout::SizingAxis::SizingAxisType::FIXED;
-        add_child_entity_icon->getComponentMutable<core::components::Layout>().height.size = core::components::Layout::SizingAxis::MinMax{ 12.0f, 12.0f };
-        add_child_entity_icon->setParent(*add_child_entity_btn);
-        add_child_entity_btn->setParent(*child_container);
+        auto trailing = child_UI->getTrailing();
+        auto add_child_btn = makeTreeRowButton("project://assets/icons/plus.svg", trailing);
+        auto load_prefab_btn = makeTreeRowButton("project://assets/icons/placeholder-folder-open.svg", trailing);
+        auto save_prefab_btn = makeTreeRowButton("project://assets/icons/placeholder-save.svg", trailing);
+        auto close_btn = makeTreeRowButton("project://assets/icons/x.svg", trailing);
 
-        auto load_prefab_btn = core::ecs::EntityRegistry::Create<core::ecs::entities::UIButton>("Entity::UI::UIRect::UIButton");
-        auto load_prefab_icon = core::ecs::EntityRegistry::Create<core::ecs::entities::UIImage>("Entity::UI::UIImage");
-        auto &load_prefab_btn_rect = load_prefab_btn->getComponentMutable<core::components::UIRect>();
-        load_prefab_btn_rect.color = core::types::Color::TRANSPARENT_COL;
-        auto &load_prefab_btn_layout = load_prefab_btn->getComponentMutable<core::components::Layout>();
-        load_prefab_btn->getComponentMutable<core::components::UI>().visible = true;
-        load_prefab_btn_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
-        load_prefab_btn_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
-        load_prefab_btn_layout.aspect_ratio = { 1.0f, 1.0f };
-        load_prefab_icon->setTexturePath("project://assets/icons/placeholder-folder-open.svg");
-        load_prefab_icon->getComponentMutable<core::components::UI>().modulate = core::types::Color::BLACK;
-        load_prefab_icon->getComponentMutable<core::components::Layout>().width.type = core::components::Layout::SizingAxis::SizingAxisType::FIXED;
-        load_prefab_icon->getComponentMutable<core::components::Layout>().width.size = core::components::Layout::SizingAxis::MinMax{ 12.0f, 12.0f };
-        load_prefab_icon->getComponentMutable<core::components::Layout>().height.type = core::components::Layout::SizingAxis::SizingAxisType::FIXED;
-        load_prefab_icon->getComponentMutable<core::components::Layout>().height.size = core::components::Layout::SizingAxis::MinMax{ 12.0f, 12.0f };
-        load_prefab_icon->setParent(*load_prefab_btn);
-        load_prefab_btn->setParent(*child_container);
-
-        auto save_prefab_btn = core::ecs::EntityRegistry::Create<core::ecs::entities::UIButton>("Entity::UI::UIRect::UIButton");
-        auto save_prefab_icon = core::ecs::EntityRegistry::Create<core::ecs::entities::UIImage>("Entity::UI::UIImage");
-        auto &save_prefab_btn_rect = save_prefab_btn->getComponentMutable<core::components::UIRect>();
-        save_prefab_btn_rect.color = core::types::Color::TRANSPARENT_COL;
-        auto &save_prefab_btn_layout = save_prefab_btn->getComponentMutable<core::components::Layout>();
-        save_prefab_btn->getComponentMutable<core::components::UI>().visible = true;
-        save_prefab_btn_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
-        save_prefab_btn_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
-        save_prefab_btn_layout.aspect_ratio = { 1.0f, 1.0f };
-        save_prefab_icon->setTexturePath("project://assets/icons/placeholder-save.svg");
-        save_prefab_icon->getComponentMutable<core::components::UI>().modulate = core::types::Color::BLACK;
-        save_prefab_icon->getComponentMutable<core::components::Layout>().width.type = core::components::Layout::SizingAxis::SizingAxisType::FIXED;
-        save_prefab_icon->getComponentMutable<core::components::Layout>().width.size = core::components::Layout::SizingAxis::MinMax{ 12.0f, 12.0f };
-        save_prefab_icon->getComponentMutable<core::components::Layout>().height.type = core::components::Layout::SizingAxis::SizingAxisType::FIXED;
-        save_prefab_icon->getComponentMutable<core::components::Layout>().height.size = core::components::Layout::SizingAxis::MinMax{ 12.0f, 12.0f };
-        save_prefab_icon->setParent(*save_prefab_btn);
-        save_prefab_btn->setParent(*child_container);
-
-        auto close_create_entity_btn = core::ecs::EntityRegistry::Create<core::ecs::entities::UIButton>("Entity::UI::UIRect::UIButton");
-        auto close_create_entity_icon = core::ecs::EntityRegistry::Create<core::ecs::entities::UIImage>("Entity::UI::UIImage");
-        auto &close_create_entity_btn_rect = close_create_entity_btn->getComponentMutable<core::components::UIRect>();
-        close_create_entity_btn_rect.color = core::types::Color::TRANSPARENT_COL;
-        auto &close_create_entity_btn_layout = close_create_entity_btn->getComponentMutable<core::components::Layout>();
-        close_create_entity_btn->getComponentMutable<core::components::UI>().visible = true;
-        close_create_entity_btn_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
-        close_create_entity_btn_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
-        close_create_entity_btn_layout.aspect_ratio = { 1.0f, 1.0f };
-        close_create_entity_icon->setTexturePath("project://assets/icons/x.svg");
-        close_create_entity_icon->getComponentMutable<core::components::UI>().modulate = core::types::Color::BLACK;
-        close_create_entity_icon->getComponentMutable<core::components::Layout>().width.type = core::components::Layout::SizingAxis::SizingAxisType::FIXED;
-        close_create_entity_icon->getComponentMutable<core::components::Layout>().width.size = core::components::Layout::SizingAxis::MinMax{ 12.0f, 12.0f };
-        close_create_entity_icon->getComponentMutable<core::components::Layout>().height.type = core::components::Layout::SizingAxis::SizingAxisType::FIXED;
-        close_create_entity_icon->getComponentMutable<core::components::Layout>().height.size = core::components::Layout::SizingAxis::MinMax{ 12.0f, 12.0f };
-        close_create_entity_icon->setParent(*close_create_entity_btn);
-        close_create_entity_btn->setParent(*child_container);
-
-        return { *child_container, *child_UI, *title_label, *add_child_entity_btn, *load_prefab_btn, *save_prefab_btn, *close_create_entity_btn };
+        return { *child_UI, *title_label, add_child_btn, load_prefab_btn, save_prefab_btn, close_btn };
     }
 
     void SceneEditor::sceneEntityFoldableTreeinit(
         core::ecs::entities::Entity entity, core::ecs::entities::Entity parent, core::ecs::entities::Entity component_container)
     {
         auto entity_handle = entity.getHandle();
-        auto [child_container, child_UI, title_label, add_child_btn, load_prefab_btn, save_prefab_btn, close_create_entity_btn] =
-            createTreeEntity(entity, parent);
+        auto [child_UI, title_label, add_child_btn, load_prefab_btn, save_prefab_btn, close_create_entity_btn] = createTreeEntity(entity, parent);
 
         auto wrapped = core::ecs::EntityRegistry::Wrap(child_UI);
         auto ui = dynamic_cast<core::ecs::entities::UIFoldableTreeItem *>(wrapped.get());
@@ -652,7 +578,7 @@ namespace atmo::editor
         auto title_button_handle = title_button.getHandle();
         m_tree_buttons[entity_handle.id()] = title_button_handle;
 
-        title_button.getSignal<bool>("Toggle").connect([this, entity_handle, title_button_handle, component_container, child_container](bool state) {
+        title_button.getSignal<bool>("Toggle").connect([this, entity_handle, title_button_handle, component_container](bool state) {
             if (state) {
                 m_selected_entity = entity_handle;
                 auto children = component_container.getChildren();
@@ -676,7 +602,7 @@ namespace atmo::editor
 
         entity.getParent()
             .getSignal<core::ecs::entities::Entity>("child_removed")
-            .connect([this, child_container, entity_handle, component_container](core::ecs::entities::Entity removed_child) mutable {
+            .connect([this, child_UI, entity_handle, component_container](core::ecs::entities::Entity removed_child) mutable {
                 if (removed_child.getHandle() != entity_handle)
                     return;
 
@@ -687,8 +613,8 @@ namespace atmo::editor
                 }
 
                 m_tree_buttons.erase(entity_handle.id());
-                if (child_container.isAlive())
-                    child_container.destroy();
+                if (child_UI.isAlive())
+                    child_UI.destroy();
             });
 
         add_child_btn.getSignal<>("Released").connect([add_child_btn, entity, this]() mutable {
@@ -841,10 +767,7 @@ namespace atmo::editor
             }
 
             auto foldable = core::ecs::EntityRegistry::Create<core::ecs::entities::UIFoldableTreeItem>("Entity::UI::UIRect::UIFoldableTreeItem");
-            auto &foldable_rect = foldable->getComponentMutable<core::components::UIRect>();
-            auto &foldable_layout = foldable->getComponentMutable<core::components::Layout>();
             auto title_btn = foldable->getTitleButton();
-            auto &title_btn_rect = title_btn.getComponentMutable<core::components::UIRect>();
             auto title_label = core::ecs::EntityRegistry::Create<core::ecs::entities::UILabel>("Entity::UI::UILabel");
 
             auto entity_icon = core::ecs::EntityRegistry::Create<core::ecs::entities::UIImage>("Entity::UI::UIImage");
@@ -856,10 +779,6 @@ namespace atmo::editor
             entity_icon->getComponentMutable<core::components::Layout>().height.size = core::components::Layout::SizingAxis::MinMax{ 12.0f, 12.0f };
             entity_icon->setParent(title_btn);
 
-            foldable_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
-            foldable_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
-            foldable_rect.color = core::types::Color::TRANSPARENT_COL;
-            title_btn_rect.color = core::types::Color::TRANSPARENT_COL;
             title_label->setFontPath("project://assets/fonts/Nunito/Nunito.ttf");
             title_label->setText(label_name);
             title_label->setFontSize(11);

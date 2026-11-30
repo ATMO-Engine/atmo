@@ -2,6 +2,7 @@
 #include "clay.h"
 #include "core/ecs/entities/entity.hpp"
 #include "core/ecs/entities/ui/ui.hpp"
+#include "core/ecs/entities/ui/ui_foldable_tree_item/ui_foldable_tree_item.hpp"
 #include "core/ecs/entities/ui/ui_label/ui_label.hpp"
 #include "core/ecs/entities/ui/ui_layout.hpp"
 #include "core/ecs/entities/ui/ui_rect/ui_rect.hpp"
@@ -17,6 +18,11 @@ namespace fs = std::filesystem;
 
 namespace atmo::core::ecs::entities
 {
+    namespace
+    {
+        constexpr std::string_view BodyName = "File node body";
+    } // namespace
+
     void UIFileExplorerFileNode::RegisterSystems(flecs::world *) {}
 
     void UIFileExplorerFileNode::initialize()
@@ -24,12 +30,28 @@ namespace atmo::core::ecs::entities
         UIButton::initialize();
         setComponent<components::UIFileExplorerNode>({});
 
-        getComponentMutable<components::UIRect>().corner_radius = { 4, 4, 4, 4 };
+        getComponentMutable<components::UIRect>().color = types::Color::TRANSPARENT_COL;
+        auto &layout = getComponentMutable<components::Layout>();
+        layout.width.type = components::Layout::SizingAxis::SizingAxisType::GROW;
+        layout.height.type = components::Layout::SizingAxis::SizingAxisType::FIXED;
+        layout.height.size = components::Layout::SizingAxis::MinMax{ UIFoldableTreeItem::row_height, UIFoldableTreeItem::row_height };
+        layout.padding = { static_cast<std::uint16_t>(UIFoldableTreeItem::chevron_size + UIFoldableTreeItem::row_gap), 0, 0, 0 };
+        layout.child_alignment.horizontal = components::Layout::ChildAlignment::Start;
+
+        auto body = core::ecs::EntityRegistry::Create<UIRect>("Entity::UI::UIRect");
+        body->getComponentMutable<components::UIRect>().corner_radius = { 4, 4, 4, 4 };
+        auto &body_layout = body->getComponentMutable<components::Layout>();
+        body_layout.width.type = components::Layout::SizingAxis::SizingAxisType::GROW;
+        body_layout.height.type = components::Layout::SizingAxis::SizingAxisType::GROW;
+        body_layout.padding = { 4, 4, 0, 0 };
+        body_layout.child_alignment.vertical = components::Layout::ChildAlignment::Center;
+        body->rename(std::string(BodyName));
+        body->setParent(*this);
 
         auto file_label = core::ecs::EntityRegistry::Create<UILabel>("Entity::UI::UILabel");
         file_label->setFontSize(11);
         file_label->getComponentMutable<components::UI>().modulate = types::Color::BLACK;
-        file_label->setParent(*this);
+        file_label->setParent(*body);
         getComponentMutable<components::UIFileExplorerNode>().label = file_label->getHandle();
 
         auto handle = p_handle;
@@ -63,7 +85,7 @@ namespace atmo::core::ecs::entities
 
     void UIFileExplorerFileNode::setHighlight(bool highlighted)
     {
-        auto &rect = getComponentMutable<core::components::UIRect>();
+        auto &rect = UIRect(getChild(BodyName)).getComponentMutable<core::components::UIRect>();
         if (highlighted) {
             rect.color = types::Color::BLACK;
             rect.color.a = 0.2f;

@@ -49,8 +49,8 @@ void atmo::core::InputManager::ProcessEvent(const SDL_Event &e, float deltaTime)
         case SDL_EVENT_MOUSE_WHEEL:
             for (auto evt : Instance().p_events)
                 if (auto mouseEvent = std::dynamic_pointer_cast<MouseScrollEvent>(evt)) {
-                    mouseEvent->scroll.x = e.wheel.x;
-                    mouseEvent->scroll.y = e.wheel.y;
+                    mouseEvent->scroll.x += e.wheel.x;
+                    mouseEvent->scroll.y += e.wheel.y;
                     mouseEvent->delta_time = deltaTime;
                 }
             break;
@@ -65,7 +65,7 @@ void atmo::core::InputManager::ProcessEvent(const SDL_Event &e, float deltaTime)
         case SDL_EVENT_PINCH_UPDATE:
             for (auto evt : Instance().p_events)
                 if (auto pinchEvent = std::dynamic_pointer_cast<PinchEvent>(evt)) {
-                    pinchEvent->scale = e.pinch.scale;
+                    pinchEvent->scale = pinchEvent->scale == 0.0f ? e.pinch.scale : pinchEvent->scale * e.pinch.scale;
                 }
             break;
         default:
@@ -325,6 +325,28 @@ std::pair<atmo::core::types::Vector2, float> atmo::core::InputManager::GetScroll
     }
 
     return { { 0, 0 }, 0.0f };
+}
+
+void atmo::core::InputManager::ConsumeScroll(const std::string &inputName)
+{
+    auto it = Instance().p_inputs.find(inputName);
+    if (it == Instance().p_inputs.end())
+        return;
+
+    for (auto &evt : it->second)
+        if (auto mouseEvent = std::dynamic_pointer_cast<MouseScrollEvent>(evt))
+            mouseEvent->scroll = { 0.0f, 0.0f };
+}
+
+void atmo::core::InputManager::ConsumePinch(const std::string &inputName)
+{
+    auto it = Instance().p_inputs.find(inputName);
+    if (it == Instance().p_inputs.end())
+        return;
+
+    for (auto &evt : it->second)
+        if (auto pinchEvent = std::dynamic_pointer_cast<PinchEvent>(evt))
+            pinchEvent->scale = 0.0f;
 }
 
 float atmo::core::InputManager::GetPinchScale(const std::string &inputName)
