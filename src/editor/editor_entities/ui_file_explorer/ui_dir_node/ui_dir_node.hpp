@@ -39,7 +39,6 @@ namespace atmo::core::ecs::entities
 
         void setPath(const std::filesystem::path &path, bool force_scan = false);
 
-        bool isOpen() const;
         const std::string &path() const;
 
         void select();

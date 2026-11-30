@@ -21,7 +21,7 @@ A new image is 64 by 64 pixels. Change its size with **Width** and **Height**, u
 | ------------------ | ---------------------------- |
 | Left mouse button  | Draws or erases              |
 | Right mouse button | Moves the image, by dragging |
-| Scroll             | Zooms, from 0.5 to 10 times  |
+| Scroll or pinch    | Zooms, from 0.5 to 10 times  |
 
 - **Draw** paints with the color of the color picker, blended according to its opacity. **Erase** makes pixels
   transparent.

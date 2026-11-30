@@ -9,7 +9,10 @@
 
 namespace atmo::core::ecs::entities
 {
-    void UI::RegisterSystems(flecs::world *world) {}
+    void UI::RegisterSystems(flecs::world *world)
+    {
+        world->component<components::UICustomRenderable>();
+    }
 
     void UI::initialize()
     {
@@ -69,6 +72,9 @@ namespace atmo::core::ecs::entities
 
             d.floating.zIndex = layout.z_index;
         }
+
+        if (const auto *custom = p_handle.try_get<components::UICustomRenderable>(); custom && custom->renderable)
+            d.custom.customData = custom->renderable.get();
 
         return d;
     }
@@ -131,6 +137,20 @@ namespace atmo::core::ecs::entities
                 sizing.type = CLAY__SIZING_TYPE_PERCENT;
                 break;
         }
+    }
+
+    bool UI::isPointerOver() const
+    {
+        const auto window = getWindow();
+        if (!window || !hasComponent<components::UI>())
+            return false;
+
+        Clay_Context *context = window->getComponent<components::Window>().clay_context;
+        if (!context)
+            return false;
+
+        Clay_SetCurrentContext(context);
+        return Clay_PointerOver(getComponent<components::UI>().element_id);
     }
 
     std::shared_ptr<entities::Window> UI::getWindow() const

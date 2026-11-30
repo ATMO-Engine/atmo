@@ -1,8 +1,11 @@
 #include "ui_foldable_tree_item.hpp"
+
+#include <algorithm>
+#include <cmath>
+
 #include "clay.h"
 #include "core/ecs/entities/ui/ui.hpp"
 #include "core/ecs/entities/ui/ui_button/ui_button.hpp"
-#include "core/ecs/entities/ui/ui_checkbox/ui_checkbox.hpp"
 #include "core/ecs/entities/ui/ui_image/ui_image.hpp"
 #include "core/ecs/entities/ui/ui_layout.hpp"
 #include "core/ecs/entities/ui/ui_rect/ui_rect.hpp"
@@ -10,16 +13,72 @@
 #include "core/types.hpp"
 #include "meta/auto_register.hpp"
 
-
 namespace atmo::core::ecs::entities
 {
     namespace
     {
-        constexpr std::string_view TitleBarName = "Foldable tree title bar";
-        constexpr std::string_view OpenBoxName = "Foldable tree open checkbox";
+        constexpr std::string_view RowName = "Foldable tree row";
+        constexpr std::string_view ChevronName = "Foldable tree chevron";
+        constexpr std::string_view ChevronIconName = "Foldable tree chevron icon";
         constexpr std::string_view TitleButtonName = "Foldable tree title button";
+        constexpr std::string_view TrailingName = "Foldable tree trailing";
         constexpr std::string_view ChildContainerName = "Foldable tree child container";
+
+        constexpr float ChevronIconSize = 12.0f;
+        constexpr float StubGap = 2.0f;
+
+        using SizingType = components::Layout::SizingAxis::SizingAxisType;
+        using MinMax = components::Layout::SizingAxis::MinMax;
+
+        void SetFixed(components::Layout::SizingAxis &axis, float size)
+        {
+            axis.type = SizingType::FIXED;
+            axis.size = MinMax{ size, size };
+        }
+
+        void SetSizing(components::Layout::SizingAxis &axis, SizingType type)
+        {
+            axis.type = type;
+            axis.size = MinMax{};
+        }
+
+        Clay_ElementId ElementIdOf(const Entity &entity)
+        {
+            return entity.getComponent<components::UI>().element_id;
+        }
     } // namespace
+
+    void UIFoldableTreeGuides::render(server::rendering::CanvasCommandWriter &writer, const server::rendering::Rect2 &rect, float raster_scale)
+    {
+        if (!enabled || anchors.empty() || color.a <= 0.0f)
+            return;
+
+        const float scale = std::max(raster_scale, 0.01f);
+        const float thickness = std::max(1.0f, std::round(scale)) / scale;
+        const auto snap = [scale](float value) { return std::round(value * scale) / scale; };
+        const float trunk_x = snap(rect.position.x + (indent * 0.5f) - (thickness * 0.5f));
+        const float stub_x = trunk_x + thickness;
+
+        bool found = false;
+        float last_y = 0.0f;
+        for (const Anchor &anchor : anchors) {
+            const Clay_ElementData row = Clay_GetElementData(anchor.row);
+            const Clay_ElementData target = Clay_GetElementData(anchor.stub_target);
+            if (!row.found || !target.found)
+                continue;
+
+            const float y = snap(row.boundingBox.y + (std::min(row.boundingBox.height, row_height) * 0.5f) - (thickness * 0.5f));
+            const float stub_end = snap(target.boundingBox.x + anchor.stub_offset);
+            if (stub_end > stub_x)
+                writer.addRect({ { stub_x, y }, { stub_end - stub_x, thickness } }, color);
+
+            last_y = y;
+            found = true;
+        }
+
+        if (found && last_y + thickness > rect.position.y)
+            writer.addRect({ { trunk_x, rect.position.y }, { thickness, last_y + thickness - rect.position.y } }, color);
+    }
 
     void UIFoldableTreeItem::RegisterSystems(flecs::world *world) {}
 
@@ -27,112 +86,170 @@ namespace atmo::core::ecs::entities
     {
         UIRect::initialize();
 
-        setComponent<components::UIFoldableTreeItem>({});
-        auto &tree_comp = getComponentMutable<components::UIFoldableTreeItem>();
-        tree_comp.open = true;
+        getComponentMutable<components::UIRect>().color = types::Color::TRANSPARENT_COL;
+        auto &layout = getComponentMutable<components::Layout>();
+        layout.direction = components::Layout::Direction::Vertical;
+        SetSizing(layout.width, SizingType::GROW);
+        SetSizing(layout.height, SizingType::FIT);
 
-        auto title_bar = core::ecs::EntityRegistry::Create("Entity::UI::UIRect");
-        auto &title_bar_layout = title_bar->getComponentMutable<core::components::Layout>();
-        auto &title_bar_rect = title_bar->getComponentMutable<core::components::UIRect>();
-        title_bar_rect.color.a = 0.0f;
-        title_bar_layout.direction = components::Layout::Direction::Horizontal;
-        title_bar_layout.child_gap = 8;
-        title_bar_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::FIXED;
-        title_bar_layout.height.size = core::components::Layout::SizingAxis::MinMax{ 24.0f, 24.0f };
-        title_bar_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
-        title_bar_layout.child_alignment.horizontal = core::components::Layout::ChildAlignment::Start;
-        title_bar_layout.child_alignment.vertical = core::components::Layout::ChildAlignment::Center;
-        title_bar->rename(std::string(TitleBarName));
-        title_bar->setParent(*this);
+        auto guides = std::make_shared<UIFoldableTreeGuides>();
+        setComponent<components::UIFoldableTreeItem>({ .guides = guides });
 
-        auto openbox = core::ecs::EntityRegistry::Create<core::ecs::entities::UICheckBox>("Entity::UI::UIRect::UIButton::UICheckBox");
-        auto &openbox_chbox = openbox->getComponentMutable<core::components::UICheckBox>();
-        auto &openbox_layout = openbox->getComponentMutable<core::components::Layout>();
-        auto &openbox_rect = openbox->getComponentMutable<core::components::UIRect>();
-        auto &openbox_ui = openbox->getComponentMutable<core::components::UI>();
-        openbox->removeTexture();
-        openbox_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::FIXED;
-        openbox_layout.width.size = core::components::Layout::SizingAxis::MinMax(18.0f, 18.0f);
-        openbox_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::FIXED;
-        openbox_layout.height.size = core::components::Layout::SizingAxis::MinMax(18.0f, 18.0f);
-        openbox_rect.border = { 0, 0, 0, 0 };
-        openbox_ui.modulate = types::Color::TRANSPARENT_COL;
+        auto row = EntityRegistry::Create<UI>("Entity::UI");
+        auto &row_layout = row->getComponentMutable<components::Layout>();
+        row_layout.direction = components::Layout::Direction::Horizontal;
+        SetSizing(row_layout.width, SizingType::GROW);
+        SetFixed(row_layout.height, row_height);
+        row_layout.child_gap = row_gap;
+        row_layout.child_alignment.vertical = components::Layout::ChildAlignment::Center;
+        row->rename(std::string(RowName));
+        row->setParent(*this);
 
-        auto openbox_icon = core::ecs::EntityRegistry::Create<core::ecs::entities::UIImage>("Entity::UI::UIImage");
-        openbox_icon->setTexturePath("project://assets/icons/chevron-right.svg");
-        openbox_icon->getComponentMutable<core::components::UI>().modulate = core::types::Color::BLACK;
-        openbox_icon->getComponentMutable<core::components::Layout>().width.type = core::components::Layout::SizingAxis::SizingAxisType::FIXED;
-        openbox_icon->getComponentMutable<core::components::Layout>().width.size = core::components::Layout::SizingAxis::MinMax{ 18.0f, 18.0f };
-        openbox_icon->getComponentMutable<core::components::Layout>().height.type = core::components::Layout::SizingAxis::SizingAxisType::FIXED;
-        openbox_icon->getComponentMutable<core::components::Layout>().height.size = core::components::Layout::SizingAxis::MinMax{ 18.0f, 18.0f };
-        openbox_icon->getComponentMutable<core::components::UIImage>().rotation = 90.0f;
-        openbox_icon->setParent(*openbox);
+        auto chevron = EntityRegistry::Create<UIButton>("Entity::UI::UIRect::UIButton");
+        auto &chevron_layout = chevron->getComponentMutable<components::Layout>();
+        SetFixed(chevron_layout.width, chevron_size);
+        SetFixed(chevron_layout.height, chevron_size);
+        chevron_layout.padding = {};
+        chevron->getComponentMutable<components::UIRect>().color = types::Color::TRANSPARENT_COL;
+        chevron->rename(std::string(ChevronName));
+        chevron->setParent(*row);
 
-        openbox->rename(std::string(OpenBoxName));
-        openbox->setParent(*title_bar);
-        auto openbox_handle = openbox->getHandle();
-        openbox->getSignal<bool>("Toggle").connect([openbox_handle](bool) {
-            if (!openbox_handle.is_alive()) {
+        auto chevron_icon = EntityRegistry::Create<UIImage>("Entity::UI::UIImage");
+        chevron_icon->setTexturePath("project://assets/icons/chevron-right.svg");
+        chevron_icon->getComponentMutable<components::UI>().modulate = types::Color::BLACK;
+        SetFixed(chevron_icon->getComponentMutable<components::Layout>().width, ChevronIconSize);
+        SetFixed(chevron_icon->getComponentMutable<components::Layout>().height, ChevronIconSize);
+        chevron_icon->rename(std::string(ChevronIconName));
+        chevron_icon->setParent(*chevron);
+
+        chevron->getSignal<>("Released").connect([handle = p_handle]() {
+            if (!handle.is_alive())
                 return;
-            }
-            UICheckBox chBox(openbox_handle);
-            auto &fodableTreeComp = chBox.getParent().getParent().getComponentMutable<core::components::UIFoldableTreeItem>();
 
-            fodableTreeComp.open = !fodableTreeComp.open;
+            UIFoldableTreeItem item(handle);
+            if (item.hasChildItems())
+                item.setOpen(!item.isOpen());
         });
 
-        auto title_bar_button = core::ecs::EntityRegistry::Create<core::ecs::entities::UIButton>("Entity::UI::UIRect::UIButton");
-        title_bar_button->rename(std::string(TitleButtonName));
-        title_bar_button->setParent(*title_bar);
+        auto title_button = EntityRegistry::Create<UIButton>("Entity::UI::UIRect::UIButton");
+        auto &title_layout = title_button->getComponentMutable<components::Layout>();
+        SetSizing(title_layout.width, SizingType::GROW);
+        SetSizing(title_layout.height, SizingType::GROW);
+        title_layout.padding = { 4, 4, 0, 0 };
+        title_layout.child_alignment.horizontal = components::Layout::ChildAlignment::Start;
+        title_button->getComponentMutable<components::UIRect>().color = types::Color::TRANSPARENT_COL;
+        title_button->rename(std::string(TitleButtonName));
+        title_button->setParent(*row);
 
-        auto child_container = core::ecs::EntityRegistry::Create<core::ecs::entities::UIRect>("Entity::UI::UIRect");
-        auto &child_container_layout = child_container->getComponentMutable<core::components::Layout>();
-        auto &child_container_rect = child_container->getComponentMutable<core::components::UIRect>();
-        child_container_rect.color.a = 0.0f;
-        child_container_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
-        child_container_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
-        child_container_layout.direction = core::components::Layout::Direction::Vertical;
-        child_container_layout.child_gap = 8;
-        child_container_layout.padding = { 16, 0, 12, 0 };
+        auto trailing = EntityRegistry::Create<UI>("Entity::UI");
+        auto &trailing_layout = trailing->getComponentMutable<components::Layout>();
+        trailing_layout.direction = components::Layout::Direction::Horizontal;
+        SetSizing(trailing_layout.height, SizingType::GROW);
+        trailing_layout.child_gap = 2;
+        trailing_layout.child_alignment.vertical = components::Layout::ChildAlignment::Center;
+        trailing->rename(std::string(TrailingName));
+        trailing->setParent(*row);
+
+        auto child_container = EntityRegistry::Create<UI>("Entity::UI");
+        auto &child_layout = child_container->getComponentMutable<components::Layout>();
+        child_layout.direction = components::Layout::Direction::Vertical;
+        SetSizing(child_layout.width, SizingType::GROW);
+        SetSizing(child_layout.height, SizingType::FIT);
+        child_container->setComponent<components::UICustomRenderable>({ .renderable = guides });
         child_container->rename(std::string(ChildContainerName));
         child_container->setParent(*this);
     }
 
+    UI UIFoldableTreeItem::getRow() const
+    {
+        return UI(getChild(RowName));
+    }
+
     UIButton UIFoldableTreeItem::getOpenButton() const
     {
-        Entity title_bar = getChildren()[0];
-        return UIButton(title_bar.getChildren()[0]);
+        return UIButton(getRow().getChild(ChevronName));
     }
 
     UIButton UIFoldableTreeItem::getTitleButton() const
     {
-        Entity title_bar = getChild(TitleBarName);
-        return UIButton(title_bar.getChild(TitleButtonName));
+        return UIButton(getRow().getChild(TitleButtonName));
     }
 
-    UIRect UIFoldableTreeItem::getChildContainer() const
+    UI UIFoldableTreeItem::getTrailing() const
     {
-        return UIRect(getChild(ChildContainerName));
+        return UI(getRow().getChild(TrailingName));
+    }
+
+    UI UIFoldableTreeItem::getChildContainer() const
+    {
+        return UI(getChild(ChildContainerName));
+    }
+
+    bool UIFoldableTreeItem::isOpen() const
+    {
+        return getComponent<components::UIFoldableTreeItem>().open;
+    }
+
+    void UIFoldableTreeItem::setOpen(bool open)
+    {
+        getComponentMutable<components::UIFoldableTreeItem>().open = open;
+    }
+
+    bool UIFoldableTreeItem::hasChildItems() const
+    {
+        const auto children = getChildContainer().getChildren();
+        return std::ranges::any_of(children, [](const Entity &child) { return child.hasComponent<components::UI>(); });
     }
 
     Clay_ElementDeclaration UIFoldableTreeItem::buildDecl()
     {
-        Clay_ElementDeclaration d = UIRect::buildDecl();
-
-        return d;
+        return UIRect::buildDecl();
     }
 
     void UIFoldableTreeItem::draw(float delta_time)
     {
-        bool is_open = getComponentMutable<components::UIFoldableTreeItem>().open;
-        auto child_container = getChildContainer();
-        auto &chContainer_comp = child_container.getComponentMutable<components::UI>();
+        auto &tree = getComponentMutable<components::UIFoldableTreeItem>();
+        UI container = getChildContainer();
+        const bool has_children = hasChildItems();
+        const bool show_children = tree.open && has_children;
 
-        UIImage open_icon(getOpenButton().getChildren()[1]);
-        open_icon.getComponentMutable<components::UIImage>().rotation = is_open ? 90.0f : 0.0f;
+        container.getComponentMutable<components::UI>().visible = show_children;
+        container.getComponentMutable<components::Layout>().padding.left = static_cast<std::uint16_t>(std::max(tree.indent, 0.0f));
 
-        if (!child_container.getChildren().empty())
-            chContainer_comp.visible = is_open;
+        UIImage chevron_icon(getOpenButton().getChild(ChevronIconName));
+        chevron_icon.getComponentMutable<components::UI>().visible = has_children;
+        chevron_icon.getComponentMutable<components::UIImage>().rotation = tree.open ? 90.0f : 0.0f;
+
+        if (!tree.guides)
+            return;
+
+        UIFoldableTreeGuides &guides = *tree.guides;
+        guides.enabled = tree.show_guides;
+        guides.indent = tree.indent;
+        guides.row_height = row_height;
+        guides.color = tree.guide_color;
+        guides.anchors.clear();
+        if (!tree.show_guides || !show_children)
+            return;
+
+        for (const Entity &child : container.getChildren()) {
+            if (!child.hasComponent<components::UI>() || !child.getComponent<components::UI>().visible)
+                continue;
+
+            UIFoldableTreeGuides::Anchor anchor;
+            if (child.hasComponent<components::UIFoldableTreeItem>()) {
+                UIFoldableTreeItem item(child);
+                anchor.row = ElementIdOf(item.getRow());
+                anchor.stub_target = item.hasChildItems() ? anchor.row : ElementIdOf(item.getTitleButton());
+                anchor.stub_offset = -StubGap;
+            } else {
+                anchor.row = ElementIdOf(child);
+                anchor.stub_target = anchor.row;
+                const float padding = child.hasComponent<components::Layout>() ? child.getComponent<components::Layout>().padding.left : 0.0f;
+                anchor.stub_offset = std::max(padding, 0.0f) - StubGap;
+            }
+            guides.anchors.push_back(anchor);
+        }
     }
 } // namespace atmo::core::ecs::entities
 

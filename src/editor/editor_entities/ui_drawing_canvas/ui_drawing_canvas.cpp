@@ -265,14 +265,27 @@ namespace atmo::core::ecs::entities
     void UIDrawingCanvas::handleZoom(const atmo::core::types::Vector2 &mousePosInScreen)
     {
         auto &comp = getComponentMutable<components::UIDrawingCanvas>();
+        float newZoom = comp.zoom;
 
-        auto [scrollDelta, deltaTime] = core::InputManager::GetScrollDelta("ui_scroll");
-        if (scrollDelta.y == 0.0f)
-            return;
+        const auto scrollDelta = core::InputManager::GetScrollDelta("ui_scroll").first;
+        if (scrollDelta.x != 0.0f || scrollDelta.y != 0.0f) {
+            core::InputManager::ConsumeScroll("ui_scroll");
+            newZoom += scrollDelta.y * 0.1f;
+        }
 
-        float oldZoom = comp.zoom;
-        float newZoom = common::math::Clamp(comp.zoom + scrollDelta.y * 0.1f, 0.5f, 10.0f);
-        if (newZoom == oldZoom)
+        const float pinch = core::InputManager::GetPinchScale("ui_pinch");
+        if (pinch > 0.0f) {
+            core::InputManager::ConsumePinch("ui_pinch");
+            newZoom *= pinch;
+        }
+
+        zoomAt(common::math::Clamp(newZoom, 0.5f, 10.0f), mousePosInScreen);
+    }
+
+    void UIDrawingCanvas::zoomAt(float newZoom, const atmo::core::types::Vector2 &mousePosInScreen)
+    {
+        auto &comp = getComponentMutable<components::UIDrawingCanvas>();
+        if (newZoom == comp.zoom)
             return;
 
         SDL_FRect oldRect = comp.cached_texture_rect;
