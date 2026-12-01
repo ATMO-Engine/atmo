@@ -70,14 +70,21 @@ and frame.
 
 ## Import an image {#import}
 
-Open a `.png`, `.jpg` or `.bmp` file from the file explorer of the editor, or with **Open** while a texture editor tab is
-active. The import window asks for:
+Select a `.png`, `.jpg` or `.bmp` file in the file explorer of the editor, or open it with **Open** while a texture
+editor tab is active. The import window shows the image and how it is sliced: the frames that are taken are outlined,
+the rest is darkened.
 
-- **Frame count**, from 1 to 255;
-- **Frame width** and **Frame height**, which are the size of the whole image by default.
+| Setting         | Meaning                                                                                       |
+| --------------- | --------------------------------------------------------------------------------------------- |
+| **Frame size**  | Width and height of a frame. A row or a column of squares is guessed as square frames.        |
+| **Margin**      | Pixels before the first column and the first row                                              |
+| **Spacing**     | Pixels between two columns and between two rows                                               |
+| **Frame count** | Frames taken from the first one: all those found, up to 255, each time the grid changes       |
+| **File name**   | Name of the `.atx` file, written next to the image                                            |
 
-Frames are read from left to right, then from top to bottom. The result has a single layer. To import a plain image, keep
-the default values.
+Frames are read from left to right, then from top to bottom, and only those entirely in the image are found. The result
+is a single animation with a single layer. **Import** writes the `.atx` file and opens it; it never replaces an
+existing file. The image itself is not changed. To import a plain image, set the frame size to the size of the image.
 
 ## Export {#export}
 
@@ -97,7 +104,7 @@ and everything else is lost.
 ## Use the image in a game {#use}
 
 Write the path of an `.atx` file or an image in `texture_path`: see [[page:entities#sprite2d]]. The name of an animation
-goes in `animation`. An image is drawn whole: to animate a sprite sheet, import it and export it to `.atx`.
+goes in `animation`. An image is drawn whole: to animate a sprite sheet, [import](#import) it.
 
 ## File explorer {#file-explorer}
 

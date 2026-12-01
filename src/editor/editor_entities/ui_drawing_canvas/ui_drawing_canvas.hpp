@@ -175,7 +175,6 @@ namespace atmo::core::ecs::entities
 
         void resizeCanvas(int width, int heigth);
 
-    private:
         /**
          * @brief Decodes a png, jpg or bmp file into an RGBA32 surface, the caller destroys it
          *
@@ -183,6 +182,7 @@ namespace atmo::core::ecs::entities
          */
         static SDL_Surface *LoadRgbaSurface(const std::string &path);
 
+    private:
         /**
          * @brief Picks the format matching the extension of path, png, bmp or jpg
          */

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -155,7 +156,6 @@ TEST_CASE("malformed atx files are rejected", "[resource][atx]")
     REQUIRE_THROWS_AS(AtmoFormat::Parse(""), std::runtime_error);
     REQUIRE_THROWS_AS(AtmoFormat::Parse("not an atmo image"), std::runtime_error);
 
-    // Cut at the end of the HEAD chunk, the file is valid but has no animation
     constexpr std::size_t head_end = 32;
     for (std::size_t size = 0; size < bytes.size(); ++size) {
         if (size != head_end)
@@ -220,7 +220,8 @@ TEST_CASE("sprite sheets are sliced left to right then top to bottom", "[resourc
             px[3] = 255;
         }
 
-    const AtmoFormat image = SliceSpriteSheet(*sheet, frame_width, frame_height, 5);
+    const SheetGrid grid{ .frame_size = { frame_width, frame_height } };
+    const AtmoFormat image = SliceSpriteSheet(*sheet, grid, 5);
     REQUIRE(image.width() == frame_width);
     REQUIRE(image.height() == frame_height);
     REQUIRE(image.animations().size() == 1);
@@ -229,17 +230,59 @@ TEST_CASE("sprite sheets are sliced left to right then top to bottom", "[resourc
     REQUIRE(animation.frame_nb == 5);
     REQUIRE(animation.layer_list.size() == 1);
 
-    // Frame 4 is in the second column of the second row
     const auto &frame = animation.layer_list[0].frame_list[4].frame;
     REQUIRE(ToRgba8(frame[0][0]) == std::array<std::uint8_t, 4>{ 4, 2, 0, 255 });
     REQUIRE(ToRgba8(frame[1][3]) == std::array<std::uint8_t, 4>{ 7, 3, 0, 255 });
 
-    REQUIRE_THROWS_AS(SliceSpriteSheet(*sheet, frame_width, frame_height, 7), std::invalid_argument);
-    REQUIRE_THROWS_AS(SliceSpriteSheet(*sheet, frame_width, frame_height, 0), std::invalid_argument);
-    REQUIRE_THROWS_AS(SliceSpriteSheet(*sheet, 0, frame_height, 1), std::invalid_argument);
-    REQUIRE_THROWS_AS(SliceSpriteSheet(*sheet, sheet->w + 1, frame_height, 1), std::invalid_argument);
+    REQUIRE_THROWS_AS(SliceSpriteSheet(*sheet, grid, 7), std::invalid_argument);
+    REQUIRE_THROWS_AS(SliceSpriteSheet(*sheet, grid, 0), std::invalid_argument);
+    REQUIRE_THROWS_AS(SliceSpriteSheet(*sheet, { .frame_size = { 0, frame_height } }, 1), std::invalid_argument);
+    REQUIRE_THROWS_AS(SliceSpriteSheet(*sheet, { .frame_size = { sheet->w + 1, frame_height } }, 1), std::invalid_argument);
+    REQUIRE_THROWS_AS(SliceSpriteSheet(*sheet, { .frame_size = { frame_width, frame_height }, .margin = { -1, 0 } }, 1), std::invalid_argument);
+
+    const SheetGrid spaced_grid{ .frame_size = { 2, 2 }, .margin = { 1, 1 }, .spacing = { 2, 2 } };
+    const AtmoFormat spaced = SliceSpriteSheet(*sheet, spaced_grid, 3);
+    const auto &spaced_frames = spaced.animations()[0].layer_list[0].frame_list;
+    REQUIRE(ToRgba8(spaced_frames[0].frame[0][0]) == std::array<std::uint8_t, 4>{ 1, 1, 0, 255 });
+    REQUIRE(ToRgba8(spaced_frames[2].frame[1][1]) == std::array<std::uint8_t, 4>{ 10, 2, 0, 255 });
+    REQUIRE_THROWS_AS(SliceSpriteSheet(*sheet, spaced_grid, 4), std::invalid_argument);
 
     SDL_DestroySurface(sheet);
+}
+
+TEST_CASE("a sheet only has the sprites that fit entirely in it", "[resource][atx]")
+{
+    using Cells = std::vector<atmo::core::types::Vector2i>;
+    const auto cells = [](const atmo::core::types::Vector2i &size, const SheetGrid &grid) {
+        Cells corners;
+        for (const auto &cell : SheetCells(size, grid)) corners.push_back(cell);
+        return corners;
+    };
+    const auto same = [](const Cells &a, const Cells &b) {
+        return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](auto l, auto r) { return l.x == r.x && l.y == r.y; });
+    };
+
+    REQUIRE(same(cells({ 8, 4 }, { .frame_size = { 4, 4 } }), Cells{ { 0, 0 }, { 4, 0 } }));
+    REQUIRE(same(cells({ 9, 4 }, { .frame_size = { 4, 4 } }), Cells{ { 0, 0 }, { 4, 0 } }));
+    REQUIRE(same(cells({ 10, 6 }, { .frame_size = { 4, 4 }, .margin = { 1, 1 }, .spacing = { 2, 2 } }), Cells{ { 1, 1 } }));
+    REQUIRE(same(cells({ 11, 6 }, { .frame_size = { 4, 4 }, .margin = { 1, 1 }, .spacing = { 2, 2 } }), Cells{ { 1, 1 }, { 7, 1 } }));
+    REQUIRE(same(cells({ 8, 8 }, { .frame_size = { 4, 4 } }), Cells{ { 0, 0 }, { 4, 0 }, { 0, 4 }, { 4, 4 } }));
+    REQUIRE(cells({ 3, 4 }, { .frame_size = { 4, 4 } }).empty());
+    REQUIRE(cells({ 8, 4 }, { .frame_size = { 0, 4 } }).empty());
+    REQUIRE(cells({ 8, 4 }, { .frame_size = { 4, 4 }, .spacing = { -1, 0 } }).empty());
+}
+
+TEST_CASE("a row or a column of squares is guessed as square sprites", "[resource][atx]")
+{
+    const auto guess = [](int w, int h) {
+        const auto size = GuessFrameSize({ w, h });
+        return std::array<int, 2>{ size.x, size.y };
+    };
+    REQUIRE(guess(256, 64) == std::array<int, 2>{ 64, 64 });
+    REQUIRE(guess(32, 128) == std::array<int, 2>{ 32, 32 });
+    REQUIRE(guess(100, 64) == std::array<int, 2>{ 100, 64 });
+    REQUIRE(guess(64, 64) == std::array<int, 2>{ 64, 64 });
+    REQUIRE(guess(0, 0) == std::array<int, 2>{ 0, 0 });
 }
 
 TEST_CASE("atx files can be saved and loaded from the disk", "[resource][atx]")

@@ -60,12 +60,11 @@ namespace atmo::editor
         void refreshAllLayerVisible();
 
         /**
-         * @brief Asks for the frame count and frame size, then slices the image into an .atx image
+         * @brief Shows the image and how it is sliced, then writes the frames in an .atx file next to it and opens it
          *
          * @param path Image to import
-         * @param sheetSize Size of the whole image, used as the default frame size
          */
-        void openSpriteSheetImportPopup(const std::string &path, core::types::Vector2i sheetSize);
+        void openSpriteSheetImportPopup(const std::string &path);
 
         /**
          * @brief Asks for a file name and a format, then exports the image next to the opened file
@@ -121,6 +120,9 @@ namespace atmo::editor
          */
         void changeAnimations(std::function<void(image::extension::AtmoFormat &)> change);
         void refreshAnimations();
+
+        /// Last .atx file opened, which stays open when an image is imported
+        std::optional<std::string> m_atx_path;
 
         bool m_playing = false;
         core::components::SpritePlayback m_playback;

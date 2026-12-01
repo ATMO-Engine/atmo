@@ -662,7 +662,7 @@ namespace atmo::core::ecs::entities
 
         const std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> sheet(LoadRgbaSurface(path), SDL_DestroySurface);
         try {
-            comp.image = image::extension::SliceSpriteSheet(*sheet, frameW, frameH, frameCount);
+            comp.image = image::extension::SliceSpriteSheet(*sheet, { .frame_size = { frameW, frameH } }, frameCount);
         } catch (const std::invalid_argument &e) {
             throw ImportException(path, e.what());
         }

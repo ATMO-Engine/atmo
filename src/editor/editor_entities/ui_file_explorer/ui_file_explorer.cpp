@@ -422,9 +422,8 @@ namespace atmo::core::ecs::entities
         if (file.path == focused_path)
             node->setHighlight(true);
 
-        // Connected after the selection is restored above, so rebuilding the tree doesn't open the focused file again.
-        node->getSignal<bool>("Toggle").connect([explorerHandle = p_handle, path = file.path.string()](bool state) {
-            if (!state || !explorerHandle.is_alive()) {
+        node->getSignal<>("Released").connect([explorerHandle = p_handle, path = file.path.string()]() {
+            if (!explorerHandle.is_alive()) {
                 return;
             }
             UIFileExplorer explorer(core::ecs::EntityRegistry::GetEntityFromId(explorerHandle));

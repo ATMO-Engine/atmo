@@ -18,6 +18,7 @@
 #include "core/event/event_registry.hpp"
 #include "core/event/events/progress_tick_event/progress_tick_event.hpp"
 #include "core/input/input_manager.hpp"
+#include "core/resource/atx/sprite_sheet.hpp"
 #include "core/types.hpp"
 #include "editor/animation_utils.hpp"
 #include "editor/editor_entities/ui_color_picker/ui_color_picker.hpp"
@@ -25,6 +26,7 @@
 #include "editor/editor_entities/ui_file_explorer/ui_file_explorer.hpp"
 #include "editor/editor_entities/ui_grid/ui_grid.hpp"
 #include "editor/editor_entities/ui_popup/ui_popup.hpp"
+#include "editor/editor_entities/ui_sprite_sheet_preview/ui_sprite_sheet_preview.hpp"
 #include "editor/editor_registry.hpp"
 #include "editor/file_dialog.hpp"
 #include "project/file_system.hpp"
@@ -34,6 +36,43 @@ namespace atmo::editor
 {
     namespace
     {
+        /**
+         * @brief Settings of the import window, shared by its widgets
+         */
+        struct SheetImport {
+            std::shared_ptr<SDL_Surface> sheet;
+            image::extension::SheetGrid grid;
+            int frame_count = 0;
+            flecs::entity preview;
+            flecs::entity count_input;
+            flecs::entity found_label;
+
+            /**
+             * @brief Shows the frames the grid finds
+             *
+             * @param take_all Takes every frame found, else keeps the frame count within them
+             */
+            void refresh(bool take_all)
+            {
+                const auto cells = image::extension::SheetCells({ sheet->w, sheet->h }, grid);
+                const int found = static_cast<int>(cells.size());
+                const int most = std::min(found, static_cast<int>(image::extension::MAX_FRAME_COUNT));
+                frame_count = take_all ? most : std::clamp(frame_count, std::min(1, most), most);
+
+                if (count_input.is_alive())
+                    core::ecs::entities::UINumberInput(count_input).setNumber(frame_count);
+                if (preview.is_alive())
+                    core::ecs::entities::UISpriteSheetPreview(preview).setGrid(grid, frame_count);
+                if (!found_label.is_alive())
+                    return;
+
+                std::string text = found == 0 ? "No frame fits in the sheet" : std::format("{} frames found", found);
+                if (found > most)
+                    text += std::format(", only the first {} can be taken", most);
+                core::ecs::entities::UILabel(found_label).setText(text);
+            }
+        };
+
         std::shared_ptr<core::ecs::entities::UILabel> CreateText(const std::string &text, core::ecs::entities::Entity &parent)
         {
             auto label = core::ecs::EntityRegistry::Create<core::ecs::entities::UILabel>("Entity::UI::UILabel");
@@ -1002,7 +1041,7 @@ namespace atmo::editor
 
             std::string ext = std::filesystem::path(path).extension().string();
             std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
-            if (std::find(extensions.begin(), extensions.end(), ext) == extensions.end()) {
+            if (std::find(extensions.begin(), extensions.end(), ext) == extensions.end() || p_file_path == path) {
                 return;
             }
             open(path);
@@ -1070,32 +1109,35 @@ namespace atmo::editor
             return;
 
         core::ecs::entities::UIDrawingCanvas canvas(core::ecs::EntityRegistry::GetEntityFromId(m_canvas_handle));
-        const std::string &path = *p_file_path;
+        const std::string path = *p_file_path;
 
         std::string ext = std::filesystem::path(path).extension().string();
         std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
         if (ext == ".atx") {
             canvas.importCanvas(path);
+            m_atx_path = path;
             refreshTimeline();
             return;
         }
 
-        core::types::Vector2i sheetSize = { 0, 0 };
-        try {
-            sheetSize = core::ecs::entities::UIDrawingCanvas::ProbeImageSize(path);
-        } catch (const core::ecs::entities::UIDrawingCanvas::ImportException &) {
-            canvas.importCanvas(path);
-            refreshTimeline();
-            return;
-        }
-
-        openSpriteSheetImportPopup(path, sheetSize);
+        p_file_path = m_atx_path;
+        openSpriteSheetImportPopup(path);
     }
 
-    void TextureEditor::openSpriteSheetImportPopup(const std::string &path, core::types::Vector2i sheetSize)
+    void TextureEditor::openSpriteSheetImportPopup(const std::string &path)
     {
         if (!m_root_handle.is_alive())
             return;
+
+        auto import = std::make_shared<SheetImport>();
+        try {
+            import->sheet.reset(core::ecs::entities::UIDrawingCanvas::LoadRgbaSurface(path), SDL_DestroySurface);
+        } catch (const core::ecs::entities::UIDrawingCanvas::ImportException &e) {
+            spdlog::warn("{}", e.what());
+            return;
+        }
+        const core::types::Vector2i sheetSize{ import->sheet->w, import->sheet->h };
+        import->grid.frame_size = image::extension::GuessFrameSize(sheetSize);
 
         core::ecs::entities::UI root(core::ecs::EntityRegistry::GetEntityFromId(m_root_handle));
 
@@ -1109,7 +1151,7 @@ namespace atmo::editor
         popup_bg_rect.corner_radius = { 4.0f, 4.0f, 4.0f, 4.0f };
         popup_bg_layout.direction = core::components::Layout::Direction::Vertical;
         popup_bg_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::FIXED;
-        popup_bg_layout.width.size = core::components::Layout::SizingAxis::MinMax{ 320.0f, 320.0f };
+        popup_bg_layout.width.size = core::components::Layout::SizingAxis::MinMax{ 560.0f, 560.0f };
         popup_bg_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
         popup_bg_layout.padding = { 16, 16, 16, 16 };
         popup_bg_layout.child_gap = 12;
@@ -1126,7 +1168,16 @@ namespace atmo::editor
         makeLabel("Import sprite sheet", 14)->setParent(*popup_bg);
         makeLabel(std::format("{}: {}x{} px", std::filesystem::path(path).filename().string(), sheetSize.x, sheetSize.y), 12)->setParent(*popup_bg);
 
-        auto makeIntField = [&popup_bg, &makeLabel](const std::string &text, int initialValue) {
+        auto preview = core::ecs::EntityRegistry::Create<core::ecs::entities::UISpriteSheetPreview>("Entity::UI::UISpriteSheetPreview");
+        auto &preview_layout = preview->getComponentMutable<core::components::Layout>();
+        preview_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
+        preview_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::FIXED;
+        preview_layout.height.size = core::components::Layout::SizingAxis::MinMax{ 320.0f, 320.0f };
+        preview->setSheet(*import->sheet);
+        preview->setParent(*popup_bg);
+        import->preview = preview->getHandle();
+
+        auto makeRow = [&popup_bg, &makeLabel](const std::string &text) {
             auto row = core::ecs::EntityRegistry::Create<core::ecs::entities::UI>("Entity::UI");
             auto &row_layout = row->getComponentMutable<core::components::Layout>();
             row_layout.direction = core::components::Layout::Direction::Horizontal;
@@ -1139,17 +1190,71 @@ namespace atmo::editor
             auto label = makeLabel(text, 12);
             label->getComponentMutable<core::components::Layout>().width.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
             label->setParent(*row);
+            return row;
+        };
 
+        auto makeIntInput = [](core::ecs::entities::Entity row, int value, int minimum, std::function<void(int)> changed) {
             auto input = core::ecs::EntityRegistry::Create<core::ecs::entities::UINumberInput>("Entity::UI::UIInput::UINumberInput");
             input->getComponentMutable<core::components::UIInput>().input_type = atmo::core::components::UIInput::InputType::Int;
-            input->getComponentMutable<core::components::UINumberInput>().value = initialValue;
-            input->setParent(*row);
+            auto &input_layout = input->getComponentMutable<core::components::Layout>();
+            input_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::FIXED;
+            input_layout.width.size = core::components::Layout::SizingAxis::MinMax{ 72.0f, 72.0f };
+            input->setNumber(value);
+            input->setParent(row);
+            input->getSignal<int>("IntValueChanged").connect([handle = input->getHandle(), minimum, changed = std::move(changed)](int newValue) {
+                if (newValue < minimum && handle.is_alive())
+                    core::ecs::entities::UINumberInput(handle).setNumber(minimum);
+                changed(std::max(newValue, minimum));
+            });
             return input->getHandle();
         };
 
-        auto frameCountHandle = makeIntField("Frame count", 1);
-        auto frameWidthHandle = makeIntField("Frame width", sheetSize.x);
-        auto frameHeightHandle = makeIntField("Frame height", sheetSize.y);
+        auto sizeRow = makeRow("Frame size");
+        makeIntInput(*sizeRow, import->grid.frame_size.x, 1, [import](int value) {
+            import->grid.frame_size.x = value;
+            import->refresh(true);
+        });
+        makeIntInput(*sizeRow, import->grid.frame_size.y, 1, [import](int value) {
+            import->grid.frame_size.y = value;
+            import->refresh(true);
+        });
+
+        auto marginRow = makeRow("Margin");
+        makeIntInput(*marginRow, 0, 0, [import](int value) {
+            import->grid.margin.x = value;
+            import->refresh(true);
+        });
+        makeIntInput(*marginRow, 0, 0, [import](int value) {
+            import->grid.margin.y = value;
+            import->refresh(true);
+        });
+
+        auto spacingRow = makeRow("Spacing");
+        makeIntInput(*spacingRow, 0, 0, [import](int value) {
+            import->grid.spacing.x = value;
+            import->refresh(true);
+        });
+        makeIntInput(*spacingRow, 0, 0, [import](int value) {
+            import->grid.spacing.y = value;
+            import->refresh(true);
+        });
+
+        auto countRow = makeRow("Frame count");
+        import->count_input = makeIntInput(*countRow, 0, 1, [import](int value) {
+            import->frame_count = value;
+            import->refresh(false);
+        });
+
+        auto foundLabel = makeLabel("", 12);
+        foundLabel->setParent(*popup_bg);
+        import->found_label = foundLabel->getHandle();
+        import->refresh(true);
+
+        auto nameRow = makeRow("File name");
+        auto nameInput = core::ecs::EntityRegistry::Create<core::ecs::entities::UITextInput>("Entity::UI::UIInput::UITextInput");
+        nameInput->getComponentMutable<core::components::Layout>().width.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
+        nameInput->setValue(std::filesystem::path(path).stem().string());
+        nameInput->setParent(*nameRow);
 
         auto errorLabel = makeLabel("", 12);
         errorLabel->getComponentMutable<core::components::UI>().modulate = core::types::Color::RED;
@@ -1182,28 +1287,48 @@ namespace atmo::editor
 
         auto importBtn = makeTextBtn("Import");
         importBtn->getSignal<>("Released")
-            .connect([this, path, popup, frameCountHandle, frameWidthHandle, frameHeightHandle, errorLabelHandle = errorLabel->getHandle()]() {
-                if (!m_canvas_handle.is_alive() || !frameCountHandle.is_alive() || !frameWidthHandle.is_alive() || !frameHeightHandle.is_alive())
+            .connect([this, path, popup, import, nameInputHandle = nameInput->getHandle(), errorLabelHandle = errorLabel->getHandle()]() {
+                if (!nameInputHandle.is_alive())
                     return;
 
-                auto readInt = [](flecs::entity handle) {
-                    core::ecs::entities::UINumberInput input(core::ecs::EntityRegistry::GetEntityFromId(handle));
-                    return std::visit([](auto v) { return static_cast<int>(v); }, input.getComponent<core::components::UINumberInput>().value);
+                auto showError = [errorLabelHandle](const std::string &message) {
+                    if (errorLabelHandle.is_alive())
+                        core::ecs::entities::UILabel(core::ecs::EntityRegistry::GetEntityFromId(errorLabelHandle)).setText(message);
                 };
 
-                core::ecs::entities::UIDrawingCanvas canvas(core::ecs::EntityRegistry::GetEntityFromId(m_canvas_handle));
-                try {
-                    canvas.importSpriteSheet(path, readInt(frameWidthHandle), readInt(frameHeightHandle), readInt(frameCountHandle));
-                } catch (const core::ecs::entities::UIDrawingCanvas::ImportException &e) {
-                    if (errorLabelHandle.is_alive()) {
-                        core::ecs::entities::UILabel errorLabel(core::ecs::EntityRegistry::GetEntityFromId(errorLabelHandle));
-                        errorLabel.setText(e.getReason());
-                    }
+                std::string fileName = core::ecs::entities::UITextInput(core::ecs::EntityRegistry::GetEntityFromId(nameInputHandle)).getText();
+                if (fileName.empty() || fileName.find_first_of("/\\") != std::string::npos) {
+                    showError("Invalid file name");
+                    return;
+                }
+                if (std::filesystem::path(fileName).extension() != ".atx")
+                    fileName += ".atx";
+                const std::filesystem::path target = project::FileSystem::ResolvePath(path).parent_path() / fileName;
+                std::error_code ec;
+                if (std::filesystem::exists(target, ec)) {
+                    showError(std::format("{} already exists", fileName));
+                    return;
+                }
+                if (import->frame_count < 1) {
+                    showError("No frame to import");
                     return;
                 }
 
-                refreshTimeline();
+                image::extension::AtmoFormat image;
+                try {
+                    image = image::extension::SliceSpriteSheet(*import->sheet, import->grid, import->frame_count);
+                } catch (const std::invalid_argument &e) {
+                    showError(e.what());
+                    return;
+                }
+                if (!image.save(target.string())) {
+                    showError(std::format("Could not write {}", fileName));
+                    return;
+                }
+
+                spdlog::info("Sprite sheet imported to {}", target.string());
                 popup->destroy();
+                open(target.string());
             });
     }
 
