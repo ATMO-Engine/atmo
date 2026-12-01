@@ -176,6 +176,11 @@ namespace atmo::core::ecs::entities
         void resizeCanvas(int width, int heigth);
 
         /**
+         * @brief Adds the animations of another image, see AtmoFormat::appendAnimations, and selects the first one added
+         */
+        void appendAnimations(const image::extension::AtmoFormat &other);
+
+        /**
          * @brief Decodes a png, jpg or bmp file into an RGBA32 surface, the caller destroys it
          *
          * @exception ImportException If the extension isn't supported or the file can't be decoded

@@ -257,6 +257,17 @@ namespace atmo::image::extension
         bool setAnimationPlayback(const std::string &name, float fps, LoopMode loop);
 
         /**
+         * @brief Adds the animations of another image after these ones, without changing the selection
+         *
+         * Frames take the largest width and the largest height of both images. Smaller frames are padded with transparent
+         * pixels evenly around their center, the extra pixel of an odd padding going to the right or the bottom. An
+         * animation whose name is taken gets a number: run_2, run_3...
+         *
+         * @return Names of the added animations, in order
+         */
+        std::vector<std::string> appendAnimations(const AtmoFormat &other);
+
+        /**
          * @brief Reads the bytes of an .atx file
          *
          * @exception std::runtime_error If the bytes are malformed

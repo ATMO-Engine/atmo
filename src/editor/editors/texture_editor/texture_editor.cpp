@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <format>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <variant>
 #include "core/ecs/entities/ui/ui.hpp"
@@ -37,15 +38,29 @@ namespace atmo::editor
     namespace
     {
         /**
+         * @return What happens to the frames when frames of another size are added, empty if nothing changes
+         */
+        std::string PaddingNotice(core::types::Vector2i current, core::types::Vector2i added)
+        {
+            const core::types::Vector2i size{ std::max(current.x, added.x), std::max(current.y, added.y) };
+            if (current.x == added.x && current.y == added.y)
+                return "";
+            return std::format("Frames become {}x{} px: smaller frames are padded around their center", size.x, size.y);
+        }
+
+        /**
          * @brief Settings of the import window, shared by its widgets
          */
         struct SheetImport {
             std::shared_ptr<SDL_Surface> sheet;
             image::extension::SheetGrid grid;
             int frame_count = 0;
+            /// Frame size of the open image, when the frames are added to it
+            std::optional<core::types::Vector2i> append_to;
             flecs::entity preview;
             flecs::entity count_input;
             flecs::entity found_label;
+            flecs::entity notice_label;
 
             /**
              * @brief Shows the frames the grid finds
@@ -63,6 +78,8 @@ namespace atmo::editor
                     core::ecs::entities::UINumberInput(count_input).setNumber(frame_count);
                 if (preview.is_alive())
                     core::ecs::entities::UISpriteSheetPreview(preview).setGrid(grid, frame_count);
+                if (append_to && notice_label.is_alive())
+                    core::ecs::entities::UILabel(notice_label).setText(PaddingNotice(*append_to, grid.frame_size));
                 if (!found_label.is_alive())
                     return;
 
@@ -1124,12 +1141,17 @@ namespace atmo::editor
         openSpriteSheetImportPopup(path);
     }
 
-    void TextureEditor::openSpriteSheetImportPopup(const std::string &path)
+    void TextureEditor::openSpriteSheetImportPopup(const std::string &path, bool append)
     {
         if (!m_root_handle.is_alive())
             return;
+        const image::extension::AtmoFormat *current = currentImage();
+        if (append && !current)
+            return;
 
         auto import = std::make_shared<SheetImport>();
+        if (append)
+            import->append_to = core::types::Vector2i{ current->width(), current->height() };
         try {
             import->sheet.reset(core::ecs::entities::UIDrawingCanvas::LoadRgbaSurface(path), SDL_DestroySurface);
         } catch (const core::ecs::entities::UIDrawingCanvas::ImportException &e) {
@@ -1165,7 +1187,7 @@ namespace atmo::editor
             return label;
         };
 
-        makeLabel("Import sprite sheet", 14)->setParent(*popup_bg);
+        makeLabel(append ? "Add a sprite sheet as an animation" : "Import sprite sheet", 14)->setParent(*popup_bg);
         makeLabel(std::format("{}: {}x{} px", std::filesystem::path(path).filename().string(), sheetSize.x, sheetSize.y), 12)->setParent(*popup_bg);
 
         auto preview = core::ecs::EntityRegistry::Create<core::ecs::entities::UISpriteSheetPreview>("Entity::UI::UISpriteSheetPreview");
@@ -1248,9 +1270,14 @@ namespace atmo::editor
         auto foundLabel = makeLabel("", 12);
         foundLabel->setParent(*popup_bg);
         import->found_label = foundLabel->getHandle();
+        if (append) {
+            auto noticeLabel = makeLabel("", 12);
+            noticeLabel->setParent(*popup_bg);
+            import->notice_label = noticeLabel->getHandle();
+        }
         import->refresh(true);
 
-        auto nameRow = makeRow("File name");
+        auto nameRow = makeRow(append ? "Animation name" : "File name");
         auto nameInput = core::ecs::EntityRegistry::Create<core::ecs::entities::UITextInput>("Entity::UI::UIInput::UITextInput");
         nameInput->getComponentMutable<core::components::Layout>().width.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
         nameInput->setValue(std::filesystem::path(path).stem().string());
@@ -1285,9 +1312,9 @@ namespace atmo::editor
         auto cancelBtn = makeTextBtn("Cancel");
         cancelBtn->getSignal<>("Released").connect([popup]() { popup->destroy(); });
 
-        auto importBtn = makeTextBtn("Import");
+        auto importBtn = makeTextBtn(append ? "Add" : "Import");
         importBtn->getSignal<>("Released")
-            .connect([this, path, popup, import, nameInputHandle = nameInput->getHandle(), errorLabelHandle = errorLabel->getHandle()]() {
+            .connect([this, path, append, popup, import, nameInputHandle = nameInput->getHandle(), errorLabelHandle = errorLabel->getHandle()]() {
                 if (!nameInputHandle.is_alive())
                     return;
 
@@ -1297,6 +1324,31 @@ namespace atmo::editor
                 };
 
                 std::string fileName = core::ecs::entities::UITextInput(core::ecs::EntityRegistry::GetEntityFromId(nameInputHandle)).getText();
+                if (append) {
+                    if (fileName.empty()) {
+                        showError("Invalid animation name");
+                        return;
+                    }
+                    if (import->frame_count < 1) {
+                        showError("No frame to import");
+                        return;
+                    }
+
+                    image::extension::AtmoFormat image;
+                    try {
+                        image = image::extension::SliceSpriteSheet(*import->sheet, import->grid, import->frame_count);
+                    } catch (const std::invalid_argument &e) {
+                        showError(e.what());
+                        return;
+                    }
+                    if (fileName != image::extension::DEFAULT_ANIMATION_NAME)
+                        image.renameAnimation(std::string(image::extension::DEFAULT_ANIMATION_NAME), fileName);
+
+                    appendAnimations(std::move(image));
+                    popup->destroy();
+                    return;
+                }
+
                 if (fileName.empty() || fileName.find_first_of("/\\") != std::string::npos) {
                     showError("Invalid file name");
                     return;
@@ -1330,6 +1382,74 @@ namespace atmo::editor
                 popup->destroy();
                 open(target.string());
             });
+    }
+
+    void TextureEditor::addAnimationsFrom(const std::string &path)
+    {
+        std::string ext = std::filesystem::path(path).extension().string();
+        std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+        if (ext != ".atx") {
+            openSpriteSheetImportPopup(path, true);
+            return;
+        }
+
+        const image::extension::AtmoFormat *current = currentImage();
+        auto other = std::make_shared<image::extension::AtmoFormat>();
+        if (!current || !m_root_handle.is_alive() || !other->load(path))
+            return;
+
+        const std::string notice = PaddingNotice({ current->width(), current->height() }, { other->width(), other->height() });
+        if (notice.empty()) {
+            appendAnimations(*other);
+            return;
+        }
+
+        core::ecs::entities::UI root(core::ecs::EntityRegistry::GetEntityFromId(m_root_handle));
+        auto popup = core::ecs::EntityRegistry::Create<core::ecs::entities::UIPopup>("Entity::UI::UIRect::UIPopup");
+        popup->setParent(root);
+
+        auto box = core::ecs::EntityRegistry::Create<core::ecs::entities::UIRect>("Entity::UI::UIRect");
+        auto &box_rect = box->getComponentMutable<core::components::UIRect>();
+        auto &box_layout = box->getComponentMutable<core::components::Layout>();
+        box_rect.color = core::types::Color::WHITE;
+        box_rect.corner_radius = { 4.0f, 4.0f, 4.0f, 4.0f };
+        box_layout.direction = core::components::Layout::Direction::Vertical;
+        box_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
+        box_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
+        box_layout.padding = { 16, 16, 16, 16 };
+        box_layout.child_gap = 12;
+        box->setParent(*popup);
+
+        CreateText(std::format("Add the animations of {}", std::filesystem::path(path).filename().string()), *box);
+        CreateText(notice, *box);
+
+        auto buttons = core::ecs::EntityRegistry::Create<core::ecs::entities::UI>("Entity::UI");
+        auto &buttons_layout = buttons->getComponentMutable<core::components::Layout>();
+        buttons_layout.direction = core::components::Layout::Direction::Horizontal;
+        buttons_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
+        buttons_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
+        buttons_layout.child_alignment.horizontal = core::components::Layout::ChildAlignment::End;
+        buttons_layout.child_gap = 8;
+        buttons->setParent(*box);
+
+        CreateTextButton("Cancel", *buttons).first->getSignal<>("Released").connect([popup]() { popup->destroy(); });
+        CreateTextButton("Add", *buttons).first->getSignal<>("Released").connect([this, popup, other]() {
+            appendAnimations(*other);
+            popup->destroy();
+        });
+    }
+
+    void TextureEditor::appendAnimations(image::extension::AtmoFormat other)
+    {
+        core::SignalQueue::Enqueue([this, other = std::make_shared<image::extension::AtmoFormat>(std::move(other))]() {
+            if (!m_canvas_handle.is_alive())
+                return;
+
+            setPlaying(false);
+            core::ecs::entities::UIDrawingCanvas canvas(core::ecs::EntityRegistry::GetEntityFromId(m_canvas_handle));
+            canvas.appendAnimations(*other);
+            refreshTimeline();
+        });
     }
 
     void TextureEditor::openExportPopup()
@@ -1609,6 +1729,16 @@ namespace atmo::editor
             const image::extension::Animation *animation = selectedAnimation();
             if (animation)
                 changeAnimations([name = animation->name](image::extension::AtmoFormat &image) { image.removeAnimation(name); });
+        });
+
+        auto addFromFileBtn = CreateTextButton("Add from file", *row).first;
+        addFromFileBtn->getSignal<>("Released").connect([this]() {
+            ShowOpenFileDialog(
+                [this, canvasHandle = m_canvas_handle](const std::string &path) {
+                    if (canvasHandle.is_alive())
+                        addAnimationsFrom(path);
+                },
+                project::ProjectManager::GetCurrentProjectPath().string());
         });
 
         auto spacer = core::ecs::EntityRegistry::Create<core::ecs::entities::UI>("Entity::UI");

@@ -48,13 +48,14 @@ An image holds one or more animations. They share the size of the image, and eac
 loop mode. A new image has one animation, named `default`. The row above the timeline has a button for each animation:
 press it to select it.
 
-| Control         | Effect                                                                                           |
-| --------------- | ------------------------------------------------------------------------------------------------ |
-| `+`             | Adds an animation of one blank frame, and selects it                                             |
-| `-`             | Deletes the selected animation with its layers and frames, unless it is the only one             |
-| **Name**        | Name of the selected animation. It cannot be empty, or the name of another one.                  |
-| The last button | Loop mode of the selected animation: Once, Loop, or Ping-pong, which goes back and forth         |
-| **FPS**         | Frames per second of the selected animation, from 1 to 240                                       |
+| Control           | Effect                                                                                   |
+| ----------------- | ---------------------------------------------------------------------------------------- |
+| `+`               | Adds an animation of one blank frame, and selects it                                     |
+| `-`               | Deletes the selected animation with its layers and frames, unless it is the only one     |
+| **Add from file** | Adds the animations of another file: see [Combine sprite sheets](#combine)               |
+| **Name**          | Name of the selected animation. It cannot be empty, or the name of another one.          |
+| The last button   | Loop mode of the selected animation: Once, Loop, or Ping-pong, which goes back and forth |
+| **FPS**           | Frames per second of the selected animation, from 1 to 240                               |
 
 ## Frames {#frames}
 
@@ -85,6 +86,22 @@ the rest is darkened.
 Frames are read from left to right, then from top to bottom, and only those entirely in the image are found. The result
 is a single animation with a single layer. **Import** writes the `.atx` file and opens it; it never replaces an
 existing file. The image itself is not changed. To import a plain image, set the frame size to the size of the image.
+
+## Combine sprite sheets {#combine}
+
+**Add from file** puts the animations of another file after those of the open image, so all the animations of a
+character can live in a single `.atx` file. The added animations keep their own layers, frames, speed and loop mode.
+
+- An `.atx` file adds all its animations.
+- A `.png`, `.jpg` or `.bmp` file opens the [import window](#import), where the File name is replaced by the name of the
+  new animation. **Add** adds it as a single animation with a single layer.
+
+All animations share the same frame size, so it becomes the largest width and the largest height of both images: a 32
+by 48 image and a 64 by 32 one give 64 by 48. Smaller frames are padded with transparent pixels around their center, the
+same number on each side, with the extra pixel of an odd number on the right or at the bottom. The window says so before
+anything changes. An animation whose name is already taken gets a number: `run_2`, `run_3`.
+
+The first added animation is selected. Nothing is written until **Save**.
 
 ## Export {#export}
 

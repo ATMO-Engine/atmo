@@ -176,6 +176,18 @@ namespace atmo::core::ecs::entities
         rebuildCheckboard();
     }
 
+    void UIDrawingCanvas::appendAnimations(const image::extension::AtmoFormat &other)
+    {
+        auto &comp = getComponentMutable<components::UIDrawingCanvas>();
+        const auto names = comp.image.appendAnimations(other);
+        if (!names.empty())
+            comp.image.selectAnimation(names.front());
+
+        comp.texture_dirty = true;
+        if (comp.image.width() != comp.texture_size.x || comp.image.height() != comp.texture_size.y)
+            imageReloaded(comp.image.width(), comp.image.height());
+    }
+
     void UIDrawingCanvas::initPixelBuffer(int w, int h)
     {
         auto &comp = getComponentMutable<components::UIDrawingCanvas>();

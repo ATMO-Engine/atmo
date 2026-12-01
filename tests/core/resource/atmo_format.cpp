@@ -188,6 +188,43 @@ TEST_CASE("atx animation names stay unique and one animation always remains", "[
     REQUIRE_FALSE(image.removeAnimation("run"));
 }
 
+TEST_CASE("appended animations share the largest frame size, padded around their center", "[resource][atx]")
+{
+    AtmoFormat tall;
+    tall.reset(2, 4);
+    REQUIRE(tall.renameAnimation("default", "run"));
+    Fill(tall, red);
+
+    AtmoFormat wide;
+    wide.reset(5, 1);
+    REQUIRE(wide.renameAnimation("default", "run"));
+    Fill(wide, green);
+    REQUIRE(wide.addAnimation("jump"));
+
+    REQUIRE(tall.appendAnimations(wide) == std::vector<std::string>{ "run_2", "jump" });
+    REQUIRE(tall.width() == 5);
+    REQUIRE(tall.height() == 4);
+    REQUIRE(tall.currentAnimationIndex() == 0);
+
+    // 2 -> 5 wide: 1 column on the left, 2 on the right
+    const auto &run = tall.findAnimation("run")->layer_list[0].frame_list[0].frame;
+    REQUIRE(run.size() == 4);
+    for (const auto &row : run) {
+        REQUIRE(row.size() == 5);
+        REQUIRE(ToRgba8(row[0]) == ToRgba8(Color::TRANSPARENT_COL));
+        REQUIRE(ToRgba8(row[1]) == ToRgba8(red));
+        REQUIRE(ToRgba8(row[2]) == ToRgba8(red));
+        REQUIRE(ToRgba8(row[3]) == ToRgba8(Color::TRANSPARENT_COL));
+    }
+
+    // 1 -> 4 high: 1 row on the top, 2 on the bottom
+    const auto &run_2 = tall.findAnimation("run_2")->layer_list[0].frame_list[0].frame;
+    REQUIRE(run_2.size() == 4);
+    for (std::size_t y = 0; y < run_2.size(); y++) REQUIRE(ToRgba8(run_2[y][4]) == ToRgba8(y == 1 ? green : Color::TRANSPARENT_COL));
+
+    REQUIRE(AtmoFormat::Parse(tall.serialize()).animations().size() == 3);
+}
+
 TEST_CASE("renderAnimation leaves hidden layers out", "[resource][atx]")
 {
     AtmoFormat image;

@@ -63,8 +63,21 @@ namespace atmo::editor
          * @brief Shows the image and how it is sliced, then writes the frames in an .atx file next to it and opens it
          *
          * @param path Image to import
+         * @param append Adds the frames to the open image as a new animation instead
          */
-        void openSpriteSheetImportPopup(const std::string &path);
+        void openSpriteSheetImportPopup(const std::string &path, bool append = false);
+
+        /**
+         * @brief Adds the animations of an .atx file, or of an image through the import window, to the open image
+         *
+         * The user is told first when the size of the frames changes.
+         */
+        void addAnimationsFrom(const std::string &path);
+
+        /**
+         * @brief Adds the animations of another image to the open one at the end of the frame, then shows them
+         */
+        void appendAnimations(image::extension::AtmoFormat other);
 
         /**
          * @brief Asks for a file name and a format, then exports the image next to the opened file

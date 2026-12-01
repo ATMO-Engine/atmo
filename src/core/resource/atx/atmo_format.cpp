@@ -122,6 +122,28 @@ namespace atmo::image::extension
                 throw std::runtime_error("unexpected end of file");
             return img;
         }
+
+        /**
+         * @brief Pads every frame of the animations from size_x * size_y to x * y, keeping them at the center
+         */
+        void PadAnimations(std::vector<Animation> &animations, std::uint16_t size_x, std::uint16_t size_y, std::uint16_t x, std::uint16_t y)
+        {
+            if (size_x == x && size_y == y)
+                return;
+
+            const auto left = static_cast<std::ptrdiff_t>((x - size_x) / 2);
+            const std::size_t top = static_cast<std::size_t>((y - size_y) / 2);
+            for (auto &animation : animations)
+                for (auto &layer : animation.layer_list)
+                    for (auto &frame : layer.frame_list) {
+                        Frame padded;
+                        padded.frame.assign(y, std::vector<atmo::core::types::Color>(x, atmo::core::types::Color::TRANSPARENT_COL));
+                        for (std::size_t row = 0; row < frame.frame.size() && row < size_y; row++)
+                            std::copy_n(
+                                frame.frame[row].begin(), std::min<std::size_t>(frame.frame[row].size(), size_x), padded.frame[top + row].begin() + left);
+                        frame = std::move(padded);
+                    }
+        }
     } // namespace
 
     std::array<std::uint8_t, 4> ToRgba8(const atmo::core::types::Color &color)
@@ -524,6 +546,27 @@ namespace atmo::image::extension
 
         m_img.size_x = x;
         m_img.size_y = y;
+    }
+
+    std::vector<std::string> AtmoFormat::appendAnimations(const AtmoFormat &other)
+    {
+        std::vector<Animation> added = other.m_img.animations;
+        const std::uint16_t x = std::max(m_img.size_x, other.m_img.size_x);
+        const std::uint16_t y = std::max(m_img.size_y, other.m_img.size_y);
+        PadAnimations(added, other.m_img.size_x, other.m_img.size_y, x, y);
+        PadAnimations(m_img.animations, m_img.size_x, m_img.size_y, x, y);
+        m_img.size_x = x;
+        m_img.size_y = y;
+
+        std::vector<std::string> names;
+        for (auto &animation : added) {
+            const std::string base = animation.name.empty() ? std::string(DEFAULT_ANIMATION_NAME) : animation.name;
+            animation.name = base;
+            for (int n = 2; findAnimation(animation.name); ++n) animation.name = std::format("{}_{}", base, n);
+            names.push_back(animation.name);
+            m_img.animations.push_back(std::move(animation));
+        }
+        return names;
     }
 
     const Animation *AtmoFormat::findAnimation(std::string_view name) const
