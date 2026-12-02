@@ -68,6 +68,9 @@ and frame.
 | **Delete Frame**          | Deletes the current frame, unless it is the only one                                   |
 | **Play** and **Pause**    | Play the animation, with its speed and loop mode. Drawing is locked while it plays.    |
 | **Previous** and **Next** | Change the current frame                                                               |
+| **Onion skin**            | Shows the previous frame in red and the next one in blue, faded, under the current one |
+
+The onion skin is only shown: it is not saved or exported, and it is hidden while the animation plays.
 
 ## Import an image {#import}
 

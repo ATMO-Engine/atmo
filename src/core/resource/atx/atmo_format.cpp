@@ -254,6 +254,11 @@ namespace atmo::image::extension
 
     Frame AtmoFormat::renderAll() const
     {
+        return renderFrame(m_currentFrame);
+    }
+
+    Frame AtmoFormat::renderFrame(std::uint8_t idx) const
+    {
         Frame result = blankFrame();
 
         const auto *animation = currentAnimation();
@@ -261,9 +266,9 @@ namespace atmo::image::extension
             return result;
 
         for (auto lay = animation->layer_list.rbegin(); lay != animation->layer_list.rend(); ++lay) {
-            if (!lay->visible || m_currentFrame >= lay->frame_list.size())
+            if (!lay->visible || idx >= lay->frame_list.size())
                 continue;
-            BlendOnto(result, lay->frame_list[m_currentFrame]);
+            BlendOnto(result, lay->frame_list[idx]);
         }
 
         return result;

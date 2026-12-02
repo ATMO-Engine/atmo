@@ -28,6 +28,24 @@ namespace atmo::core::ecs::entities
         private:
             flecs::entity m_handle;
         };
+
+        constexpr float ONION_SKIN_OPACITY = 0.3f;
+        /// How much of the tint is mixed into the colors of a ghost frame, from 0 to 1
+        constexpr float ONION_SKIN_TINT_STRENGTH = 0.2f;
+        const core::types::Color ONION_PREVIOUS_TINT{ 1.0f, 0.2f, 0.2f, 1.0f };
+        const core::types::Color ONION_NEXT_TINT{ 0.2f, 0.4f, 1.0f, 1.0f };
+
+        image::extension::Frame MakeGhostFrame(image::extension::Frame frame, const core::types::Color &tint)
+        {
+            for (auto &row : frame.frame)
+                for (auto &c : row) {
+                    c.r += (tint.r - c.r) * ONION_SKIN_TINT_STRENGTH;
+                    c.g += (tint.g - c.g) * ONION_SKIN_TINT_STRENGTH;
+                    c.b += (tint.b - c.b) * ONION_SKIN_TINT_STRENGTH;
+                    c.a *= ONION_SKIN_OPACITY;
+                }
+            return frame;
+        }
     } // namespace
 
     void UIDrawingCanvas::RegisterSystems(flecs::world *world)
@@ -207,6 +225,24 @@ namespace atmo::core::ecs::entities
         return frame ? &frame->frame : nullptr;
     }
 
+    image::extension::Frame UIDrawingCanvas::renderShownFrame() const
+    {
+        const auto &comp = getComponent<components::UIDrawingCanvas>();
+        const std::size_t current = comp.image.currentFrameIndex();
+        const std::size_t count = comp.image.frameCount();
+        if (!comp.onion_skin || comp.drawing_locked || comp.preview || count < 2)
+            return comp.image.renderAll();
+
+        image::extension::Frame shown;
+        shown.frame.assign(comp.image.height(), std::vector<core::types::Color>(comp.image.width(), core::types::Color::TRANSPARENT_COL));
+        if (current > 0)
+            image::extension::AtmoFormat::BlendOnto(shown, MakeGhostFrame(comp.image.renderFrame(static_cast<std::uint8_t>(current - 1)), ONION_PREVIOUS_TINT));
+        if (current + 1 < count)
+            image::extension::AtmoFormat::BlendOnto(shown, MakeGhostFrame(comp.image.renderFrame(static_cast<std::uint8_t>(current + 1)), ONION_NEXT_TINT));
+        image::extension::AtmoFormat::BlendOnto(shown, comp.image.renderAll());
+        return shown;
+    }
+
     atmo::core::types::Vector2 UIDrawingCanvas::screenToCanvas(atmo::core::types::Vector2 screenPos) const
     {
         auto &comp = getComponent<components::UIDrawingCanvas>();
@@ -369,7 +405,7 @@ namespace atmo::core::ecs::entities
         if (!comp.texture_dirty)
             return;
 
-        const auto img = comp.image.renderAll();
+        const auto img = renderShownFrame();
         const auto *pixels = &img.frame;
 
         int h = (int)pixels->size();

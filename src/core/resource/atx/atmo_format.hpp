@@ -175,6 +175,18 @@ namespace atmo::image::extension
         Frame renderAll() const;
 
         /**
+         * @brief Same as renderAll for another frame of the selected animation
+         *
+         * @return A transparent frame if idx is past the last frame
+         */
+        Frame renderFrame(std::uint8_t idx) const;
+
+        /**
+         * @brief Alpha blends top over dst ("source over"), pixel by pixel
+         */
+        static void BlendOnto(Frame &dst, const Frame &top);
+
+        /**
          * @brief Blends the given layers together, frame by frame, whatever their visibility
          *
          * Same order as renderAll, layers are drawn in list order and not in the order of layerNames.
@@ -303,10 +315,6 @@ namespace atmo::image::extension
          */
         Animation blankAnimation(const std::string &name) const;
 
-        /**
-         * @brief Alpha blends top over dst ("source over"), pixel by pixel
-         */
-        static void BlendOnto(Frame &dst, const Frame &top);
         void syncFrameCounts();
 
         /**

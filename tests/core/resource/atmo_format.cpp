@@ -239,6 +239,22 @@ TEST_CASE("renderAnimation leaves hidden layers out", "[resource][atx]")
     REQUIRE(ToRgba8(image.renderAnimation(image.animations()[0])[0].frame[0][0]) == ToRgba8(green));
 }
 
+TEST_CASE("renderFrame renders any frame without selecting it", "[resource][atx]")
+{
+    AtmoFormat image;
+    image.reset(1, 1);
+    image.setFrameNumber(2);
+    Fill(image, red);
+    image.selectFrame(1);
+    Fill(image, green);
+    image.selectFrame(0);
+
+    REQUIRE(ToRgba8(image.renderFrame(1).frame[0][0]) == ToRgba8(green));
+    REQUIRE(ToRgba8(image.renderFrame(0).frame[0][0]) == ToRgba8(red));
+    REQUIRE(image.renderFrame(2).frame[0][0].a == 0.0f);
+    REQUIRE(image.currentFrameIndex() == 0);
+}
+
 TEST_CASE("sprite sheets are sliced left to right then top to bottom", "[resource][atx]")
 {
     constexpr int columns = 3;

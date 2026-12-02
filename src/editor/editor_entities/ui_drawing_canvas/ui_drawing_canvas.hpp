@@ -60,6 +60,8 @@ namespace atmo::core::components
 
         bool preview = false;
         bool drawing_locked = false;
+        /// Shows the previous frame in red and the next one in blue under the current one, while drawing
+        bool onion_skin = false;
     };
 } // namespace atmo::core::components
 
@@ -196,6 +198,11 @@ namespace atmo::core::ecs::entities
         void rebuildCheckboard();
         void imageReloaded(int w, int h);
         std::vector<std::vector<atmo::core::types::Color>> *currentFrame();
+
+        /**
+         * @brief Renders the current frame, over the onion skin when it is on and drawing isn't locked
+         */
+        image::extension::Frame renderShownFrame() const;
 
         void paintPixel(const atmo::core::types::Vector2i &pos, const atmo::core::types::Color &color);
         void

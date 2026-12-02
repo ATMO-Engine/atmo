@@ -594,6 +594,18 @@ namespace atmo::editor
         auto pauseBtn = makePlaybackBtn("Pause");
         auto nextFrameBtn = makePlaybackBtn("Next");
 
+        auto [onionSkinBtn, onionSkinLabel] = CreateTextButton("Onion skin: Off", *animationControlButtonContainer);
+        onionSkinBtn->getSignal<>("Pressed").connect([this, labelHandle = onionSkinLabel->getHandle()]() {
+            if (!m_canvas_handle.is_alive() || !labelHandle.is_alive())
+                return;
+            core::ecs::entities::UIDrawingCanvas canvas(core::ecs::EntityRegistry::GetEntityFromId(m_canvas_handle));
+            auto &canvas_comp = canvas.getComponentMutable<core::components::UIDrawingCanvas>();
+            canvas_comp.onion_skin = !canvas_comp.onion_skin;
+            canvas_comp.texture_dirty = true;
+            core::ecs::entities::UILabel label(core::ecs::EntityRegistry::GetEntityFromId(labelHandle));
+            label.setText(canvas_comp.onion_skin ? "Onion skin: On" : "Onion skin: Off");
+        });
+
         auto fpsLabel = core::ecs::EntityRegistry::Create<core::ecs::entities::UILabel>("Entity::UI::UILabel");
         fpsLabel->setText("FPS");
         fpsLabel->setFontSize(12);
@@ -1842,7 +1854,9 @@ namespace atmo::editor
             return;
 
         core::ecs::entities::UIDrawingCanvas canvas(core::ecs::EntityRegistry::GetEntityFromId(m_canvas_handle));
-        canvas.getComponentMutable<core::components::UIDrawingCanvas>().drawing_locked = playing;
+        auto &canvas_comp = canvas.getComponentMutable<core::components::UIDrawingCanvas>();
+        canvas_comp.drawing_locked = playing;
+        canvas_comp.texture_dirty = true;
     }
 
     void TextureEditor::startPlaying()
