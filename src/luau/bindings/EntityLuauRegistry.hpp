@@ -56,6 +56,9 @@ namespace atmo::luau
 
         void registerType(const char *name, LuaEntry entry)
         {
+            if (m_entries.find(name) != m_entries.end()) {
+                spdlog::warn("LuauRegistry: overwriting existing Lua binding '{}'", name);
+            }
             m_entries[name] = std::move(entry);
         }
 

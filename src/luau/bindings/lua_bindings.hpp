@@ -239,10 +239,9 @@ namespace atmo
              * Register C++ bindings
              * @param state The VM in which you want to register the bindings
              */
-            static void RegisterType(lua_State *state)
+            static void RegisterType(lua_State *)
             {
-                // TODO: spdlog generate crash here
-                return;
+                static_assert(sizeof(T) == 0, "No LuaBindings specialization for this type");
             }
 
             static Property m_properties[];
