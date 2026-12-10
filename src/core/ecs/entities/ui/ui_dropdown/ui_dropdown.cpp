@@ -74,16 +74,14 @@ namespace atmo::core::ecs::entities
 
     void UiDropdown::setOptions(const std::vector<std::string> &options)
     {
-        for (auto &item : getContent().getChildren())
-            item.destroy();
+        for (auto &item : getContent().getChildren()) item.destroy();
 
         auto &dropdown = getComponentMutable<components::UiDropdown>();
         dropdown.options = options;
         if (dropdown.selected >= static_cast<int>(options.size()))
             dropdown.selected = -1;
 
-        for (int i = 0; i < static_cast<int>(options.size()); i++)
-            addOptionItem(i, options[i]);
+        for (int i = 0; i < static_cast<int>(options.size()); i++) addOptionItem(i, options[i]);
 
         refreshLabel();
     }
