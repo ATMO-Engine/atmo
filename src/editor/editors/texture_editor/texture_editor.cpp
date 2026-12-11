@@ -6,6 +6,7 @@
 #include "core/ecs/entities/ui/ui.hpp"
 #include "core/ecs/entities/ui/ui_button/ui_button.hpp"
 #include "core/ecs/entities/ui/ui_checkbox/ui_checkbox.hpp"
+#include "core/ecs/entities/ui/ui_dropdown/ui_dropdown.hpp"
 #include "core/ecs/entities/ui/ui_image/ui_image.hpp"
 #include "core/ecs/entities/ui/ui_input/ui_number_input/ui_number_input.hpp"
 #include "core/ecs/entities/ui/ui_label/ui_label.hpp"
@@ -179,6 +180,28 @@ namespace atmo::editor
         auto &size_input_entity_comp = sizeNumberInput->getComponentMutable<core::components::UIInput>();
         size_input_entity_comp.input_type = atmo::core::components::UIInput::InputType::Int;
         sizeNumberInput->setParent(*size_comp_panel);
+
+        auto brush_preset_panel = core::ecs::EntityRegistry::Create<core::ecs::entities::UI>("Entity::UI");
+        auto &brush_preset_panel_layout = brush_preset_panel->getComponentMutable<core::components::Layout>();
+
+        brush_preset_panel_layout.direction = core::components::Layout::Direction::Horizontal;
+        brush_preset_panel_layout.child_alignment.vertical = core::components::Layout::ChildAlignment::Center;
+        brush_preset_panel_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
+        brush_preset_panel_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
+        brush_preset_panel_layout.padding = { 16, 16, 0, 0 };
+        brush_preset_panel_layout.child_gap = 8;
+        brush_preset_panel->setParent(*texture_editor_panel);
+
+        auto brushPresetLabel = core::ecs::EntityRegistry::Create<core::ecs::entities::UILabel>("Entity::UI::UILabel");
+        brushPresetLabel->setText("Brush");
+        brushPresetLabel->setFontSize(12);
+        brushPresetLabel->getComponentMutable<core::components::UI>().modulate = core::types::Color::BLACK;
+        brushPresetLabel->setParent(*brush_preset_panel);
+
+        auto brushPresetDropdown = core::ecs::EntityRegistry::Create<core::ecs::entities::UiDropdown>("Entity::UI::UIRect::UIButton::UiDropdown");
+        brushPresetDropdown->getComponentMutable<core::components::Layout>().width.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
+        brushPresetDropdown->setOptions({ "Small", "Medium", "Large" });
+        brushPresetDropdown->setParent(*brush_preset_panel);
 
         auto width_comp_panel = core::ecs::EntityRegistry::Create<core::ecs::entities::UIRect>("Entity::UI::UIRect");
         auto &width_comp_panel_rect = width_comp_panel->getComponentMutable<core::components::UIRect>();
@@ -908,6 +931,15 @@ namespace atmo::editor
             canvas_comp.brush_radius = val;
         });
         sizeSlider->getSignal<int>("IntValueChanged").emit(1);
+
+        brushPresetDropdown->getSignal<int>("Selected").connect([sizeSliderHandle](int index) {
+            static constexpr int BRUSH_PRESET_SIZES[] = { 1, 5, 10 };
+            if (!sizeSliderHandle.is_alive() || index < 0 || index >= static_cast<int>(std::size(BRUSH_PRESET_SIZES))) {
+                return;
+            }
+            core::ecs::entities::UISlider(core::ecs::EntityRegistry::GetEntityFromId(sizeSliderHandle)).setValue(BRUSH_PRESET_SIZES[index]);
+        });
+        brushPresetDropdown->setSelected(0);
 
 
         colorPicker->getSignal<core::types::Color>("ColorChanged").connect([canvasHandle](core::types::Color newColor) {

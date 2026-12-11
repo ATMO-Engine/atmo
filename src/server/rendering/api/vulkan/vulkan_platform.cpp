@@ -560,7 +560,18 @@ namespace atmo::server::rendering
                 header.headerVersion == VK_PIPELINE_CACHE_HEADER_VERSION_ONE && header.vendorID == m_properties.vendorID &&
                 header.deviceID == m_properties.deviceID && std::memcmp(header.pipelineCacheUUID, m_properties.pipelineCacheUUID, VK_UUID_SIZE) == 0;
             if (!data.empty() && !compatible) {
-                spdlog::info("Discarding the Vulkan pipeline cache {}: it was written by another device or driver", m_pipeline_cache_path.string());
+                spdlog::info(
+                    "Discarding the Vulkan pipeline cache {}: it was written by another device or driver "
+                    "(size {}, headerSize {}, headerVersion {}, vendor {:#x}/{:#x}, device {:#x}/{:#x}, uuid {})",
+                    m_pipeline_cache_path.string(),
+                    data.size(),
+                    header.headerSize,
+                    static_cast<std::uint32_t>(header.headerVersion),
+                    header.vendorID,
+                    m_properties.vendorID,
+                    header.deviceID,
+                    m_properties.deviceID,
+                    std::memcmp(header.pipelineCacheUUID, m_properties.pipelineCacheUUID, VK_UUID_SIZE) == 0 ? "match" : "differ");
                 data.clear();
             }
         }
