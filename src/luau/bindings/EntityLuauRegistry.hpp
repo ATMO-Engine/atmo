@@ -56,7 +56,11 @@ namespace atmo::luau
 
         void registerType(const char *name, LuaEntry entry)
         {
-            m_entries[name] = std::move(entry);
+            auto [it, inserted] = m_entries.try_emplace(name, std::move(entry));
+            if (!inserted) {
+                spdlog::warn("LuauRegistry: a Lua binding named '{}' is already registered, the new one replaces it", name);
+                it->second = std::move(entry);
+            }
         }
 
         const LuaEntry *find(const char *name) const
