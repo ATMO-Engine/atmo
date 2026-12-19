@@ -1,6 +1,7 @@
 #include "ui_drawing_canvas.hpp"
 #include "SDL3_image/SDL_image.h"
 #include "common/math.hpp"
+#include "common/utils.hpp"
 #include "core/ecs/entities/window/window.hpp"
 #include "core/ecs/entity_registry.hpp"
 #include "core/input/input_manager.hpp"
@@ -505,8 +506,7 @@ namespace atmo::core::ecs::entities
             return;
         }
 
-        std::string ext = std::filesystem::path(path).extension().string();
-        std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+        std::string ext = common::Utils::LowercaseExtension(path);
 
         if (ext == ".atx")
             comp.image.save(path);
@@ -516,9 +516,8 @@ namespace atmo::core::ecs::entities
 
     SDL_Surface *UIDrawingCanvas::LoadRgbaSurface(const std::string &path)
     {
-        std::string ext = path.substr(path.find_last_of('.') + 1);
-        std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
-        if (ext != "bmp" && ext != "png" && ext != "jpg" && ext != "jpeg")
+        std::string ext = common::Utils::LowercaseExtension(path);
+        if (ext != ".bmp" && ext != ".png" && ext != ".jpg" && ext != ".jpeg")
             throw ImportException(path, "file format not valid, file format available: .atx, .bmp, .png, .jpg");
 
         SDL_Surface *surface = IMG_Load(path.c_str());
@@ -534,11 +533,10 @@ namespace atmo::core::ecs::entities
 
     components::UIDrawingCanvas::ExportFormat UIDrawingCanvas::FormatFromPath(const std::string &path)
     {
-        std::string ext = path.substr(path.find_last_of('.') + 1);
-        std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
-        if (ext == "bmp")
+        std::string ext = common::Utils::LowercaseExtension(path);
+        if (ext == ".bmp")
             return components::UIDrawingCanvas::ExportFormat::BMP;
-        if (ext == "jpg" || ext == "jpeg")
+        if (ext == ".jpg" || ext == ".jpeg")
             return components::UIDrawingCanvas::ExportFormat::JPG;
         return components::UIDrawingCanvas::ExportFormat::PNG;
     }
@@ -610,19 +608,18 @@ namespace atmo::core::ecs::entities
             return;
         }
 
-        std::string ext = path.substr(path.find_last_of('.') + 1);
-        std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+        std::string ext = common::Utils::LowercaseExtension(path);
 
         /* temporary check. Must be reworked */
         auto fileSize = fs::file_size(path, ec);
-        if ((!ec && fileSize == 0) && (ext == "bmp" || ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "atx")) {
+        if ((!ec && fileSize == 0) && (ext == ".bmp" || ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".atx")) {
             spdlog::info("Import Canvas: file {} exists but is empty, creating blank 16x16 canvas", path);
             initPixelBuffer(DEFAULT_TEXTURE_SIZE, DEFAULT_TEXTURE_SIZE);
             comp.file_path = path;
             return;
         }
 
-        if (ext == "atx") {
+        if (ext == ".atx") {
             atmo::image::extension::AtmoFormat loaded;
             if (!loaded.load(path))
                 return;
