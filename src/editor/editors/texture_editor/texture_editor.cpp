@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <format>
 #include <variant>
+#include "common/utils.hpp"
 #include "core/ecs/entities/ui/ui.hpp"
 #include "core/ecs/entities/ui/ui_button/ui_button.hpp"
 #include "core/ecs/entities/ui/ui_checkbox/ui_checkbox.hpp"
@@ -962,8 +963,7 @@ namespace atmo::editor
         fileExplorer->getSignal<std::string>("FileFocus").connect([this](std::string path) {
             static const std::vector<std::string> extensions = { ".atx", ".png", ".bmp", ".jpg", ".jpeg" };
 
-            std::string ext = std::filesystem::path(path).extension().string();
-            std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+            std::string ext = common::Utils::LowercaseExtension(path);
             if (std::find(extensions.begin(), extensions.end(), ext) == extensions.end()) {
                 return;
             }
@@ -1034,8 +1034,7 @@ namespace atmo::editor
         core::ecs::entities::UIDrawingCanvas canvas(core::ecs::EntityRegistry::GetEntityFromId(m_canvas_handle));
         const std::string &path = *p_file_path;
 
-        std::string ext = std::filesystem::path(path).extension().string();
-        std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+        std::string ext = common::Utils::LowercaseExtension(path);
         if (ext == ".atx") {
             canvas.importCanvas(path);
             refreshTimeline();
