@@ -18,6 +18,7 @@ namespace atmo::core::components
         std::variant<int, float> max = 1.0f;
         bool dragging = false;
         Clay_BoundingBox bounds = {};
+        float handle_offset = 0.0f;
     };
 } // namespace atmo::core::components
 

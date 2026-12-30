@@ -74,7 +74,8 @@ namespace atmo::core::ecs::entities
 
         float fmin = std::visit([](auto v) { return static_cast<float>(v); }, comp.min);
         float fmax = std::visit([](auto v) { return static_cast<float>(v); }, comp.max);
-        float clamped = std::clamp(value, fmin, fmax);
+        // std::clamp needs low <= high: a slider whose min was set above its max clamps to the range between them.
+        float clamped = std::clamp(value, std::min(fmin, fmax), std::max(fmin, fmax));
 
         if (comp.type == components::UISlider::SliderType::Int) {
             comp.value = static_cast<int>(clamped);
@@ -98,6 +99,8 @@ namespace atmo::core::ecs::entities
     {
         Clay_ElementDeclaration d = UIRect::buildDecl();
         d.id = CLAY_IDI("UISlider", static_cast<uint32_t>(getID()));
+        const float left = static_cast<float>(d.layout.padding.left) + getComponent<components::UISlider>().handle_offset;
+        d.layout.padding.left = static_cast<uint16_t>(std::clamp(left, 0.0f, 65535.0f));
         return d;
     }
 
@@ -138,11 +141,11 @@ namespace atmo::core::ecs::entities
                     handle_width = handle_data.boundingBox.width;
             }
 
-            float percent = (fval - fmin) / (fmax - fmin);
-            float offsetX = percent * (comp.bounds.width - handle_width);
-
-            auto &layout = getComponentMutable<core::components::Layout>();
-            layout.padding.left = static_cast<uint16_t>(offsetX);
+            const float range = fmax - fmin;
+            const float percent = range != 0.0f ? std::clamp((fval - fmin) / range, 0.0f, 1.0f) : 0.0f;
+            const auto &padding = getComponent<core::components::Layout>().padding;
+            const float track = comp.bounds.width - handle_width - static_cast<float>(padding.left) - static_cast<float>(padding.right);
+            comp.handle_offset = percent * std::max(track, 0.0f);
         }
     }
 } // namespace atmo::core::ecs::entities

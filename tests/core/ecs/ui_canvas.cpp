@@ -272,3 +272,35 @@ TEST_CASE("a UICanvas saves its settings", "[ecs][ui]")
     CHECK(restored.match_window);
     CHECK(restored.clay_context == nullptr);
 }
+
+TEST_CASE("a slider moves its handle without changing the padding the user set", "[ecs][ui]")
+{
+    TestWorld test;
+    namespace comps = atmo::core::components;
+
+    auto entity = test.create("Entity::UI::UIRect::UISlider");
+    atmo::core::ecs::entities::UISlider slider(entity->getHandle());
+    entity->getComponentMutable<comps::Layout>().padding.left = 5;
+    entity->getComponentMutable<comps::UISlider>().handle_offset = 20.0f;
+
+    CHECK(slider.buildDecl().layout.padding.left == 25);
+    CHECK(entity->getComponent<comps::Layout>().padding.left == 5);
+}
+
+TEST_CASE("a slider clamps its value when min is not below max", "[ecs][ui]")
+{
+    TestWorld test;
+
+    auto entity = test.create("Entity::UI::UIRect::UISlider");
+    atmo::core::ecs::entities::UISlider slider(entity->getHandle());
+
+    slider.setType(atmo::core::components::UISlider::SliderType::Float, 2.0f, 2.0f);
+    slider.setValue(5.0f, false);
+    CHECK(slider.getValue() == 2.0f);
+
+    slider.setType(atmo::core::components::UISlider::SliderType::Float, 1.0f, 0.0f);
+    slider.setValue(0.5f, false);
+    CHECK(slider.getValue() == 0.5f);
+    slider.setValue(3.0f, false);
+    CHECK(slider.getValue() == 1.0f);
+}
