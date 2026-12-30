@@ -348,6 +348,7 @@ namespace atmo::editor
 
         pencilBtn_btn_comp.toggle = true;
         pencilBtn_btn_comp.group = 5;
+        pencilBtn_btn_comp.group_highlight = true;
         pencilBtn_label->setText("Draw");
         pencilBtn_label->getComponentMutable<core::components::UI>().modulate = core::types::Color::BLACK;
         pencilBtn_label->setFontSize(12);
@@ -368,6 +369,7 @@ namespace atmo::editor
 
         eraserBtn_btn_comp.toggle = true;
         eraserBtn_btn_comp.group = 5;
+        eraserBtn_btn_comp.group_highlight = true;
         eraserBtn_label->setText("Erase");
         eraserBtn_label->getComponentMutable<core::components::UI>().modulate = core::types::Color::BLACK;
         eraserBtn_label->setFontSize(12);
@@ -1290,6 +1292,7 @@ namespace atmo::editor
             auto &formatBtn_comp = formatBtn->getComponentMutable<core::components::UIButton>();
             formatBtn_comp.toggle = true;
             formatBtn_comp.group = FORMAT_BUTTON_GROUP;
+            formatBtn_comp.group_highlight = true;
 
             formatBtn->getSignal<bool>("Toggle").connect([selectedExt, ext, layerSectionHandle = layerSection->getHandle()](bool new_state) {
                 if (!new_state)

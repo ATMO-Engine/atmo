@@ -1,6 +1,8 @@
 #pragma once
 
+#include <cstdint>
 #include <optional>
+#include <string>
 #include <unordered_map>
 
 #include "core/ecs/entities/ui/ui_button/ui_button.hpp"
@@ -52,6 +54,7 @@ namespace atmo::core::ecs::entities
 
         UILabel getLabel() const;
         UIRect getContent() const;
+        bool hasParts() const;
 
         void setText(const std::string &text);
 

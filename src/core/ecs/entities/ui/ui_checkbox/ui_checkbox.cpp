@@ -55,17 +55,27 @@ namespace atmo::core::ecs::entities
 
     void UICheckBox::setChecked(bool checked)
     {
+        auto &checkbox = getComponentMutable<core::components::UICheckBox>();
+        checkbox.checked = checked;
+        checkbox.applied_checked = checked;
         getComponentMutable<core::components::UIButton>().is_pressed = checked;
-        if (!getComponent<core::components::UICheckBox>().default_texture)
+        if (!checkbox.default_texture)
             return;
 
-        getChildren()[0].getChildren()[0].getComponentMutable<core::components::UI>().visible = checked;
+        auto children = getChildren();
+        if (children.empty())
+            return;
+        auto box_children = children[0].getChildren();
+        if (!box_children.empty() && box_children[0].hasComponent<core::components::UI>())
+            box_children[0].getComponentMutable<core::components::UI>().visible = checked;
     }
 
     void UICheckBox::removeTexture()
     {
         getComponentMutable<core::components::UICheckBox>().default_texture = false;
-        getChildren()[0].getComponentMutable<core::components::UI>().visible = false;
+        auto children = getChildren();
+        if (!children.empty() && children[0].hasComponent<core::components::UI>())
+            children[0].getComponentMutable<core::components::UI>().visible = false;
     }
 
     Clay_ElementDeclaration UICheckBox::buildDecl()
@@ -77,6 +87,10 @@ namespace atmo::core::ecs::entities
 
     void UICheckBox::draw(float delta_time)
     {
+        auto &checkbox = getComponentMutable<core::components::UICheckBox>();
+        if (checkbox.applied_checked != checkbox.checked)
+            setChecked(checkbox.checked);
+
         UIButton::draw(delta_time);
     }
 } // namespace atmo::core::ecs::entities

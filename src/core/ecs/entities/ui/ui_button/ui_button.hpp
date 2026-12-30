@@ -9,6 +9,7 @@ namespace atmo::core::components
         bool is_pressed = false;
         bool toggle = false;
         int group = 0;
+        bool group_highlight = false;
         uint32_t group_event_listener_id = 0;
     };
 } // namespace atmo::core::components

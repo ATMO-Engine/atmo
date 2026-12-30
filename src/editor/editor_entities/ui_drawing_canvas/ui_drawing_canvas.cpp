@@ -1,6 +1,7 @@
 #include "ui_drawing_canvas.hpp"
 #include "SDL3_image/SDL_image.h"
 #include "common/math.hpp"
+#include "core/ecs/entities/ui/ui_canvas/ui_canvas.hpp"
 #include "core/ecs/entities/window/window.hpp"
 #include "core/ecs/entity_registry.hpp"
 #include "core/input/input_manager.hpp"
@@ -330,7 +331,7 @@ namespace atmo::core::ecs::entities
         }
 
         comp.cached_texture_rect = computeTextureRect(comp);
-        auto mousePosInScreen = core::InputManager::GetMousePosition();
+        auto mousePosInScreen = core::ecs::entities::UICanvas::PointerPosition();
         auto mousePosInCanvas = screenToCanvas(mousePosInScreen);
         if (Clay_Hovered()) {
             if (!comp.preview) {

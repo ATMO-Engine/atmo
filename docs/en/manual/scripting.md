@@ -153,5 +153,5 @@ transform.position = Vector2(10, transform.position.y)  -- correct
 - Prefabs with repeated names crash the engine: see [[prefabs#names|the names of prefabs]].
 - Saving a prefab that was opened as a scene erases it: see [[prefabs#change]].
 - Some project settings are ignored in run mode: see [[project-settings#late]].
-- Scenes saved with some UI widgets cannot be opened again: see
+- Scenes saved by an older version with some UI widgets hold their parts twice: see
   [[page:ui#known-issues|the known issues of the user interface]].

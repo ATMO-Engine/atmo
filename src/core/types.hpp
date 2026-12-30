@@ -93,6 +93,7 @@ namespace atmo::core::types
         Color operator-(const Color &modulator) const;
         Color operator*(const Color &modulator) const;
         Color operator/(const Color &modulator) const;
+        bool operator==(const Color &) const = default;
 
         static Color FromHex(std::uint32_t hex);
 

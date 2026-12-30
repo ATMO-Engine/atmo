@@ -76,6 +76,12 @@ namespace atmo::editor
         }
 
     private:
+        /**
+         * @brief Create an entity of type @p entity_id in the scene, under @p parent. A UI entity whose parent is neither UI
+         *        nor a UICanvas is put in a new UICanvas, since UI entities are only drawn under a canvas.
+         */
+        void createSceneEntity(const std::string &entity_id, core::ecs::entities::Entity parent);
+
         std::uint32_t m_tick_callback = 0;
         flecs::entity m_selected_entity;
         std::unordered_map<flecs::entity_t, flecs::entity> m_tree_buttons;

@@ -1,5 +1,6 @@
 #include "ui.hpp"
 #include "common/math.hpp"
+#include "core/ecs/entities/ui/ui_canvas/ui_canvas.hpp"
 #include "core/ecs/entities/ui/ui_layout.hpp"
 #include "core/ecs/entities/window/window.hpp"
 #include "meta/auto_register.hpp"
@@ -145,6 +146,17 @@ namespace atmo::core::ecs::entities
         }
 
         return nullptr;
+    }
+
+    Entity UI::getCanvas() const
+    {
+        flecs::entity current = p_handle.parent();
+
+        while (current.is_valid() && current.has<components::UI>()) current = current.parent();
+
+        if (current.is_valid() && current.has<components::UICanvas>())
+            return Entity(current);
+        return Entity();
     }
 } // namespace atmo::core::ecs::entities
 

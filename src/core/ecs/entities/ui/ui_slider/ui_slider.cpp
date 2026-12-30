@@ -1,5 +1,6 @@
 #include "ui_slider.hpp"
 #include <algorithm>
+#include "core/ecs/entities/ui/ui_canvas/ui_canvas.hpp"
 #include "core/ecs/entities/ui/ui_rect/ui_rect.hpp"
 #include "core/ecs/entity_registry.hpp"
 #include "core/input/input_manager.hpp"
@@ -108,7 +109,7 @@ namespace atmo::core::ecs::entities
         if (elementData.found)
             comp.bounds = elementData.boundingBox;
 
-        auto mousePos = core::InputManager::GetMousePosition();
+        auto mousePos = UICanvas::PointerPosition();
         bool isHovered = Clay_Hovered();
 
         if (isHovered && core::InputManager::IsJustPressed("ui_click"))
@@ -124,14 +125,21 @@ namespace atmo::core::ecs::entities
             setValue(newValue);
         }
 
-        // Positionne l'indicateur via padding left
         if (comp.bounds.width > 0.0f) {
             float fmin = std::visit([](auto v) { return static_cast<float>(v); }, comp.min);
             float fmax = std::visit([](auto v) { return static_cast<float>(v); }, comp.max);
             float fval = std::visit([](auto v) { return static_cast<float>(v); }, comp.value);
 
+            float handle_width = 0.0f;
+            const auto children = getChildren();
+            if (!children.empty() && children[0].hasComponent<core::components::UI>()) {
+                Clay_ElementData handle_data = Clay_GetElementData(children[0].getComponent<core::components::UI>().element_id);
+                if (handle_data.found)
+                    handle_width = handle_data.boundingBox.width;
+            }
+
             float percent = (fval - fmin) / (fmax - fmin);
-            float offsetX = percent * (comp.bounds.width - 4.0f);
+            float offsetX = percent * (comp.bounds.width - handle_width);
 
             auto &layout = getComponentMutable<core::components::Layout>();
             layout.padding.left = static_cast<uint16_t>(offsetX);

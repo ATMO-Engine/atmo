@@ -20,6 +20,54 @@
 
 namespace atmo::core::ecs::entities
 {
+    namespace
+    {
+        /**
+         * Loads the saved @p children into @p parent. initialize() already created the parent's parts (the handle of a
+         * slider, the label of a dropdown...), and they were saved with it: each saved child fills the next part of the
+         * same type, in order, instead of being created as a second copy. A part the user deleted is not in the save,
+         * so the matching skips it and it stays as initialize() made it. Saved children with no part left are created.
+         */
+        template <typename Create, typename Load>
+        void LoadChildren(Entity &parent, const std::vector<EntityData> &children, Create &&create, Load &&load)
+        {
+            const std::vector<Entity> parts = parent.getChildren();
+            std::size_t next_part = 0;
+
+            for (const EntityData &data : children) {
+                Entity target;
+                for (std::size_t i = next_part; i < parts.size(); ++i) {
+                    if (parts[i].getComponent<components::EntityBase>().type_name == data.type) {
+                        target = parts[i];
+                        next_part = i + 1;
+                        break;
+                    }
+                }
+
+                std::shared_ptr<Entity> created;
+                if (!target.isAlive()) {
+                    created = create(data.type);
+                    if (!created)
+                        continue;
+                    target = *created;
+                }
+
+                // Two siblings cannot share a name: a saved name already held by a part that was not matched is changed.
+                const flecs::entity holder = parent.getHandle().lookup(data.name.c_str());
+                if (holder.is_valid() && holder != target.getHandle()) {
+                    EntityData renamed = data;
+                    renamed.name = parent.uniqueChildName(data.name);
+                    load(target, renamed);
+                } else {
+                    load(target, data);
+                }
+
+                if (created)
+                    target.setParent(parent);
+            }
+        }
+    } // namespace
+
     void Entity::RegisterSystems(flecs::world *world)
     {
         world->component<components::EntityBase>();
@@ -179,11 +227,9 @@ namespace atmo::core::ecs::entities
             ti->from_json(comp, comp_json.dump().value());
         }
 
-        for (const EntityData &child : data.children) {
-            auto child_entity = ecs::EntityRegistry::Create(child.type);
-            child_entity->deserialize(child);
-            child_entity->setParent(*this);
-        }
+        LoadChildren(
+            *this, data.children, [](const std::string &type) { return ecs::EntityRegistry::Create(type); },
+            [](Entity &child, const EntityData &child_data) { child.deserialize(child_data); });
     }
 
     void Entity::deserializeInWorld(const EntityData &data, flecs::world *world)
@@ -208,13 +254,9 @@ namespace atmo::core::ecs::entities
             ti->from_json(comp, comp_json.dump().value());
         }
 
-        for (const EntityData &child : data.children) {
-            auto child_entity = ecs::EntityRegistry::CreateIn(world, child.type);
-            if (!child_entity)
-                continue;
-            child_entity->deserializeInWorld(child, world);
-            child_entity->setParent(*this);
-        }
+        LoadChildren(
+            *this, data.children, [world](const std::string &type) { return ecs::EntityRegistry::CreateIn(world, type); },
+            [world](Entity &child, const EntityData &child_data) { child.deserializeInWorld(child_data, world); });
     }
 
     flecs::entity Entity::getHandle() const

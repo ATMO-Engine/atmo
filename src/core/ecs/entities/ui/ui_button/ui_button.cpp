@@ -45,14 +45,12 @@ namespace atmo::core::ecs::entities
             if (btn.group == 0 || btn.group != evt->group_id)
                 return;
 
-            rect.corner_radius = { 4, 4, 4, 4 };
-            if (static_cast<flecs::entity_t>(self.getID()) == evt->sender_id) {
-                btn.is_pressed = true;
-                rect.color = types::Color("DBEAFE");
-                rect.color.a = 1.0f;
-            } else {
-                btn.is_pressed = false;
-                rect.color = types::Color::TRANSPARENT_COL;
+            btn.is_pressed = static_cast<flecs::entity_t>(self.getID()) == evt->sender_id;
+            if (btn.group_highlight) {
+                rect.corner_radius = { 4, 4, 4, 4 };
+                rect.color = btn.is_pressed ? types::Color("DBEAFE") : types::Color::TRANSPARENT_COL;
+                if (btn.is_pressed)
+                    rect.color.a = 1.0f;
             }
             self.getSignal<bool>("Toggle").emit(btn.is_pressed);
         });

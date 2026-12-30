@@ -10,6 +10,7 @@
 #include "core/ecs/entities/entity.hpp"
 #include "core/ecs/entities/ui/ui.hpp"
 #include "core/ecs/entities/ui/ui_button/ui_button.hpp"
+#include "core/ecs/entities/ui/ui_canvas/ui_canvas.hpp"
 #include "core/ecs/entities/ui/ui_foldable_tree_item/ui_foldable_tree_item.hpp"
 #include "core/ecs/entities/ui/ui_image/ui_image.hpp"
 #include "core/ecs/entities/ui/ui_label/ui_label.hpp"
@@ -188,6 +189,7 @@ namespace atmo::editor
     {
         auto it = m_tree_buttons.find(new_slected_entity.id());
         if (it != m_tree_buttons.end() && it->second.is_alive()) {
+            core::SignalQueue::QueueScope queue;
             core::ecs::entities::UIButton(it->second).press();
             return;
         }
@@ -498,8 +500,9 @@ namespace atmo::editor
         if (add_node_button.isAlive()) {
             auto wrapped = core::ecs::EntityRegistry::Wrap(add_node_button);
             auto *ui = dynamic_cast<core::ecs::entities::UI *>(wrapped.get());
-            auto window = ui->getWindow()->getChildren()[0];
-            ui->getSignal<>("Released").connect([this, window]() { createNewEntitySelectionPopup(window, *m_scene_ctx->getScene()); });
+            ui->getSignal<>("Released").connect([this, button = add_node_button]() {
+                createNewEntitySelectionPopup(core::ecs::entities::UI(button.getHandle()).getCanvas(), *m_scene_ctx->getScene());
+            });
         }
 
         if (component_viewport.isAlive() && scene_viewport.isAlive()) {
@@ -530,11 +533,12 @@ namespace atmo::editor
     TreeRowEntities createTreeEntity(core::ecs::entities::Entity entity, core::ecs::entities::Entity parent)
     {
         auto child_container = core::ecs::EntityRegistry::Create<core::ecs::entities::UI>("Entity::UI");
-        auto child_container_layout = child_container->getComponentMutable<core::components::Layout>();
+        auto &child_container_layout = child_container->getComponentMutable<core::components::Layout>();
         auto child_UI = core::ecs::EntityRegistry::Create<core::ecs::entities::UIFoldableTreeItem>("Entity::UI::UIRect::UIFoldableTreeItem");
         auto &child_UI_layout = child_UI->getComponentMutable<core::components::Layout>();
         auto &child_UI_rect = child_UI->getComponentMutable<core::components::UIRect>();
         auto child_ui_btn = child_UI->getTitleButton();
+        auto title_bar = child_ui_btn.getParent();
         auto &child_ui_btn_rect = child_ui_btn.getComponentMutable<core::components::UIRect>();
         auto title_label = core::ecs::EntityRegistry::Create<core::ecs::entities::UILabel>("Entity::UI::UILabel");
 
@@ -576,7 +580,7 @@ namespace atmo::editor
         add_child_entity_icon->getComponentMutable<core::components::Layout>().height.type = core::components::Layout::SizingAxis::SizingAxisType::FIXED;
         add_child_entity_icon->getComponentMutable<core::components::Layout>().height.size = core::components::Layout::SizingAxis::MinMax{ 12.0f, 12.0f };
         add_child_entity_icon->setParent(*add_child_entity_btn);
-        add_child_entity_btn->setParent(*child_container);
+        add_child_entity_btn->setParent(title_bar);
 
         auto load_prefab_btn = core::ecs::EntityRegistry::Create<core::ecs::entities::UIButton>("Entity::UI::UIRect::UIButton");
         auto load_prefab_icon = core::ecs::EntityRegistry::Create<core::ecs::entities::UIImage>("Entity::UI::UIImage");
@@ -594,7 +598,7 @@ namespace atmo::editor
         load_prefab_icon->getComponentMutable<core::components::Layout>().height.type = core::components::Layout::SizingAxis::SizingAxisType::FIXED;
         load_prefab_icon->getComponentMutable<core::components::Layout>().height.size = core::components::Layout::SizingAxis::MinMax{ 12.0f, 12.0f };
         load_prefab_icon->setParent(*load_prefab_btn);
-        load_prefab_btn->setParent(*child_container);
+        load_prefab_btn->setParent(title_bar);
 
         auto save_prefab_btn = core::ecs::EntityRegistry::Create<core::ecs::entities::UIButton>("Entity::UI::UIRect::UIButton");
         auto save_prefab_icon = core::ecs::EntityRegistry::Create<core::ecs::entities::UIImage>("Entity::UI::UIImage");
@@ -612,7 +616,7 @@ namespace atmo::editor
         save_prefab_icon->getComponentMutable<core::components::Layout>().height.type = core::components::Layout::SizingAxis::SizingAxisType::FIXED;
         save_prefab_icon->getComponentMutable<core::components::Layout>().height.size = core::components::Layout::SizingAxis::MinMax{ 12.0f, 12.0f };
         save_prefab_icon->setParent(*save_prefab_btn);
-        save_prefab_btn->setParent(*child_container);
+        save_prefab_btn->setParent(title_bar);
 
         auto close_create_entity_btn = core::ecs::EntityRegistry::Create<core::ecs::entities::UIButton>("Entity::UI::UIRect::UIButton");
         auto close_create_entity_icon = core::ecs::EntityRegistry::Create<core::ecs::entities::UIImage>("Entity::UI::UIImage");
@@ -630,7 +634,7 @@ namespace atmo::editor
         close_create_entity_icon->getComponentMutable<core::components::Layout>().height.type = core::components::Layout::SizingAxis::SizingAxisType::FIXED;
         close_create_entity_icon->getComponentMutable<core::components::Layout>().height.size = core::components::Layout::SizingAxis::MinMax{ 12.0f, 12.0f };
         close_create_entity_icon->setParent(*close_create_entity_btn);
-        close_create_entity_btn->setParent(*child_container);
+        close_create_entity_btn->setParent(title_bar);
 
         return { *child_container, *child_UI, *title_label, *add_child_entity_btn, *load_prefab_btn, *save_prefab_btn, *close_create_entity_btn };
     }
@@ -649,6 +653,7 @@ namespace atmo::editor
         auto &title_button_comp = title_button.getComponentMutable<core::components::UIButton>();
         title_button_comp.toggle = true;
         title_button_comp.group = 1;
+        title_button_comp.group_highlight = true;
         auto title_button_handle = title_button.getHandle();
         m_tree_buttons[entity_handle.id()] = title_button_handle;
 
@@ -692,8 +697,8 @@ namespace atmo::editor
             });
 
         add_child_btn.getSignal<>("Released").connect([add_child_btn, entity, this]() mutable {
-            auto window = core::ecs::entities::UI(add_child_btn.getHandle()).getWindow()->getChildren()[0];
-            core::SignalQueue::Enqueue([window, entity, this]() mutable { createNewEntitySelectionPopup(window, entity); });
+            auto canvas = core::ecs::entities::UI(add_child_btn.getHandle()).getCanvas();
+            core::SignalQueue::Enqueue([canvas, entity, this]() mutable { createNewEntitySelectionPopup(canvas, entity); });
         });
 
         load_prefab_btn.getSignal<>("Released").connect([entity]() {
@@ -816,6 +821,9 @@ namespace atmo::editor
 
     void SceneEditor::createNewEntitySelectionPopup(core::ecs::entities::Entity popup_parent, core::ecs::entities::Entity new_entity_parent)
     {
+        if (!popup_parent.isAlive())
+            return;
+
         auto tree = atmo::core::ecs::EntityRegistry::GetEntriesTree();
         createEntitySelectionPopup(popup_parent);
 
@@ -868,9 +876,7 @@ namespace atmo::editor
             foldable->setParent(parentUI);
             if (!core::ecs::EntityRegistry::IsAbstract(node.name)) {
                 foldable->getTitleButton().getSignal<>("Released").connect([this, create_entity_popup, new_entity_parent, entity = node.name]() mutable {
-                    auto created = core::ecs::EntityRegistry::CreateIn(&m_scene_ctx->getWorld(), entity);
-
-                    created->setParent(new_entity_parent);
+                    createSceneEntity(entity, new_entity_parent);
                     create_entity_popup.destroy();
                 });
             }
@@ -899,10 +905,7 @@ namespace atmo::editor
         create_entity_btn_layout.padding = { 8, 8, 8, 8 };
         create_entity_btn_layout.child_gap = 8;
         create_entity_btn_layout.direction = core::components::Layout::Direction::Vertical;
-        create_entity_btn->getSignal<>("Released").connect([this, entity_id, new_entity_parent]() {
-            auto entity = core::ecs::EntityRegistry::CreateIn(&m_scene_ctx->getWorld(), entity_id);
-            entity->setParent(new_entity_parent);
-        });
+        create_entity_btn->getSignal<>("Released").connect([this, entity_id, new_entity_parent]() { createSceneEntity(entity_id, new_entity_parent); });
 
         auto create_entity_topbar = core::ecs::EntityRegistry::Create<core::ecs::entities::UI>("Entity::UI");
         auto create_entity_topbar_layout = create_entity_topbar->getComponentMutable<core::components::Layout>();
@@ -933,6 +936,29 @@ namespace atmo::editor
         label->setParent(*create_entity_topbar);
 
         return *create_entity_btn;
+    }
+
+    void SceneEditor::createSceneEntity(const std::string &entity_id, core::ecs::entities::Entity parent)
+    {
+        auto entity = core::ecs::EntityRegistry::CreateIn(&m_scene_ctx->getWorld(), entity_id);
+        if (!entity)
+            return;
+
+        auto place = [](core::ecs::entities::Entity &child, core::ecs::entities::Entity new_parent, std::string_view type) {
+            const std::size_t pos = type.rfind("::");
+            child.rename(new_parent.uniqueChildName(pos == std::string_view::npos ? type : type.substr(pos + 2)));
+            child.setParent(new_parent);
+        };
+
+        if (entity->hasComponent<core::components::UI>() && !parent.hasComponent<core::components::UI>() &&
+            !parent.hasComponent<core::components::UICanvas>()) {
+            auto canvas = core::ecs::EntityRegistry::CreateIn(&m_scene_ctx->getWorld(), "Entity::UICanvas");
+            place(*canvas, parent, "UICanvas");
+            place(*entity, *canvas, entity_id);
+            return;
+        }
+
+        place(*entity, parent, entity_id);
     }
 } // namespace atmo::editor
 

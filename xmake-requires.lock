@@ -1,7 +1,4 @@
 {
-    __meta__ = {
-        version = "1.0"
-    },
     ["linux|x86_64"] = {
         ["argparse v3.2#f56260b5"] = {
             repo = {
@@ -409,7 +406,7 @@
             },
             version = "3.14.3"
         },
-        ["slang v2026.20#4fdec6db"] = {
+        ["slang v2026.20#43e7aa94"] = {
             repo = {
                 url = "deps"
             },
@@ -422,6 +419,14 @@
                 url = "https://github.com/xmake-io/xmake-repo.git"
             },
             version = "v1.15.3"
+        },
+        ["tracy v0.13.1#3f9f028a"] = {
+            repo = {
+                branch = "master",
+                commit = "89b36588c1568d2357722d6c2ec261c867edae8a",
+                url = "https://github.com/xmake-io/xmake-repo.git"
+            },
+            version = "v0.13.1"
         },
         ["util-macros#f56260b5"] = {
             repo = {
@@ -699,6 +704,9 @@
             },
             version = "v1.4"
         }
+    },
+    __meta__ = {
+        version = "1.0"
     },
     ["windows|x64"] = {
         ["argparse v3.2#f56260b5"] = {

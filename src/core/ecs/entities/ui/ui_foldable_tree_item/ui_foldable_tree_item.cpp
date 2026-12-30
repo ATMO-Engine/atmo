@@ -106,13 +106,13 @@ namespace atmo::core::ecs::entities
 
     UIButton UIFoldableTreeItem::getTitleButton() const
     {
-        Entity title_bar = getChild(TitleBarName);
-        return UIButton(title_bar.getChild(TitleButtonName));
+        Entity title_bar = getChildren()[0];
+        return UIButton(title_bar.getChildren()[1]);
     }
 
     UIRect UIFoldableTreeItem::getChildContainer() const
     {
-        return UIRect(getChild(ChildContainerName));
+        return UIRect(getChildren()[1]);
     }
 
     Clay_ElementDeclaration UIFoldableTreeItem::buildDecl()
@@ -125,14 +125,19 @@ namespace atmo::core::ecs::entities
     void UIFoldableTreeItem::draw(float delta_time)
     {
         bool is_open = getComponentMutable<components::UIFoldableTreeItem>().open;
-        auto child_container = getChildContainer();
-        auto &chContainer_comp = child_container.getComponentMutable<components::UI>();
 
-        UIImage open_icon(getOpenButton().getChildren()[1]);
-        open_icon.getComponentMutable<components::UIImage>().rotation = is_open ? 90.0f : 0.0f;
+        auto children = getChildren();
+        if (!children.empty()) {
+            auto title_bar_children = children[0].getChildren();
+            if (!title_bar_children.empty()) {
+                auto open_box_children = title_bar_children[0].getChildren();
+                if (open_box_children.size() >= 2 && open_box_children[1].hasComponent<components::UIImage>())
+                    open_box_children[1].getComponentMutable<components::UIImage>().rotation = is_open ? 90.0f : 0.0f;
+            }
+        }
 
-        if (!child_container.getChildren().empty())
-            chContainer_comp.visible = is_open;
+        if (children.size() >= 2 && children[1].hasComponent<components::UI>() && !children[1].getChildren().empty())
+            children[1].getComponentMutable<components::UI>().visible = is_open;
     }
 } // namespace atmo::core::ecs::entities
 

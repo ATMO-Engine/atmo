@@ -39,6 +39,7 @@ namespace atmo::core::ecs::entities
         UI::initialize();
 
         setComponent<components::UILabel>({});
+        getComponentMutable<components::UI>().modulate = types::Color::BLACK;
     }
 
     void UILabel::setFontPath(const std::string &path)
