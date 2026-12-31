@@ -41,8 +41,14 @@ namespace atmo::core
         /// uses it to act as a click does: a listener that creates entities then runs after the event being
         /// dispatched, instead of adding listeners to the list that event is going through.
         struct QueueScope {
-            QueueScope() { ++s_queue_depth; }
-            ~QueueScope() { --s_queue_depth; }
+            QueueScope()
+            {
+                ++s_queue_depth;
+            }
+            ~QueueScope()
+            {
+                --s_queue_depth;
+            }
             QueueScope(const QueueScope &) = delete;
             QueueScope &operator=(const QueueScope &) = delete;
         };

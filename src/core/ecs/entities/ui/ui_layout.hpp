@@ -152,12 +152,10 @@ template <> struct atmo::meta::ComponentMeta<atmo::core::components::Layout> {
     static constexpr const char *name = "Layout";
     static constexpr const char *category = "UI";
     static constexpr auto fields = std::make_tuple(
-        atmo::meta::field<&atmo::core::components::Layout::direction>("direction"),
-        atmo::meta::field<&atmo::core::components::Layout::width>("width"), atmo::meta::field<&atmo::core::components::Layout::height>("height"),
-        atmo::meta::field<&atmo::core::components::Layout::aspect_ratio>("aspect_ratio"),
+        atmo::meta::field<&atmo::core::components::Layout::direction>("direction"), atmo::meta::field<&atmo::core::components::Layout::width>("width"),
+        atmo::meta::field<&atmo::core::components::Layout::height>("height"), atmo::meta::field<&atmo::core::components::Layout::aspect_ratio>("aspect_ratio"),
         atmo::meta::field<&atmo::core::components::Layout::padding>("padding"), atmo::meta::field<&atmo::core::components::Layout::child_gap>("gap"),
         atmo::meta::field<&atmo::core::components::Layout::child_alignment>("child_alignment"),
-        atmo::meta::field<&atmo::core::components::Layout::clip>("clip"),
-        atmo::meta::field<&atmo::core::components::Layout::floating>("floating"),
+        atmo::meta::field<&atmo::core::components::Layout::clip>("clip"), atmo::meta::field<&atmo::core::components::Layout::floating>("floating"),
         atmo::meta::field<&atmo::core::components::Layout::z_index>("z_index"));
 };

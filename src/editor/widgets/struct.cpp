@@ -28,7 +28,7 @@ std::optional<atmo::core::ecs::entities::Entity> createStructWidget(atmo::core::
     layout.padding.left = 12;
     layout.child_gap = 4;
 
-    (void) atmo::editor::buildFieldWidgetRows(field.nested_type(), nestedData(value, field), *container);
+    (void)atmo::editor::buildFieldWidgetRows(field.nested_type(), nestedData(value, field), *container);
     return *container;
 }
 

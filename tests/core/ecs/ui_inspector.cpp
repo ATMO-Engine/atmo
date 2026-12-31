@@ -53,7 +53,8 @@ namespace
 
 TEST_CASE("every field of the UI components has a widget in the inspector", "[ui][meta]")
 {
-    for (const char *name : { "UI", "Layout", "Rect", "Button", "CheckBox", "UISlider", "Text", "UIInput", "UIImage", "UICanvas", "Dropdown", "FoldableTreeItem" }) {
+    for (const char *name :
+         { "UI", "Layout", "Rect", "Button", "CheckBox", "UISlider", "Text", "UIInput", "UIImage", "UICanvas", "Dropdown", "FoldableTreeItem" }) {
         INFO(name);
         const auto *ti = MetaRegistry::Instance().find(name);
         REQUIRE(ti != nullptr);

@@ -18,8 +18,9 @@ namespace atmo::core::components
 template <> struct atmo::meta::ComponentMeta<atmo::core::components::UICheckBox> {
     static constexpr const char *name = "CheckBox";
     static constexpr const char *category = "UI";
-    static constexpr auto fields = std::make_tuple(atmo::meta::field<&atmo::core::components::UICheckBox::default_texture>("default_texture"),
-                                                   atmo::meta::field<&atmo::core::components::UICheckBox::checked>("checked"));
+    static constexpr auto fields = std::make_tuple(
+        atmo::meta::field<&atmo::core::components::UICheckBox::default_texture>("default_texture"),
+        atmo::meta::field<&atmo::core::components::UICheckBox::checked>("checked"));
 };
 
 namespace atmo::core::ecs::entities

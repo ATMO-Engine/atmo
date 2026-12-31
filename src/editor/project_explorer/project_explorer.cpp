@@ -127,8 +127,7 @@ namespace atmo::editor
         }
     }
 
-    void
-    ProjectExplorer::makeProjectButton(core::ecs::entities::UI parent, std::shared_ptr<core::ecs::entities::UICanvas> ui_canvas, std::string project_path)
+    void ProjectExplorer::makeProjectButton(core::ecs::entities::UI parent, std::shared_ptr<core::ecs::entities::UICanvas> ui_canvas, std::string project_path)
     {
         auto btn = core::ecs::EntityRegistry::Create<core::ecs::entities::UIButton>("Entity::UI::UIRect::UIButton");
         auto btn_label = core::ecs::EntityRegistry::Create<core::ecs::entities::UILabel>("Entity::UI::UILabel");

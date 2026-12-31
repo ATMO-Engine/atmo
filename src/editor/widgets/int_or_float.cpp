@@ -28,7 +28,8 @@ namespace
     }
 } // namespace
 
-std::optional<atmo::core::ecs::entities::Entity> createIntOrFloatWidget(atmo::core::ecs::entities::Entity parent, void *value, const atmo::meta::FieldInfo &field)
+std::optional<atmo::core::ecs::entities::Entity>
+createIntOrFloatWidget(atmo::core::ecs::entities::Entity parent, void *value, const atmo::meta::FieldInfo &field)
 {
     auto input = atmo::core::ecs::EntityRegistry::Create<atmo::core::ecs::entities::UINumberInput>("Entity::UI::UIInput::UINumberInput");
     input->getComponentMutable<atmo::core::components::UIInput>().input_type = atmo::core::components::UIInput::InputType::Float;

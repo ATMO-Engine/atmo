@@ -219,7 +219,8 @@ namespace atmo::editor
         // The widgets write through pointers into the entity's components, taken now. A component added or removed
         // later moves the entity to another table and its data with it: the inspector is then made again, once, unless
         // it was made again in between (its first child is then another entity).
-        update_fns.push_back([entity, parent, &update_fns, table = ecs_get_table(entity.world().c_ptr(), entity.id()), queued = std::make_shared<bool>(false)]() {
+        const ecs_table_t *table = ecs_get_table(entity.world().c_ptr(), entity.id());
+        update_fns.push_back([entity, parent, &update_fns, table, queued = std::make_shared<bool>(false)]() {
             if (*queued || !entity.is_alive() || ecs_get_table(entity.world().c_ptr(), entity.id()) == table)
                 return;
             *queued = true;

@@ -153,14 +153,12 @@ namespace atmo::meta
                 // A 64-bit unsigned type does not fit in a long long: its range is cut to the positive half.
                 static constexpr long long lo = static_cast<long long>(std::numeric_limits<Int>::min());
                 static constexpr long long hi = std::cmp_greater(std::numeric_limits<Int>::max(), std::numeric_limits<long long>::max())
-                                             ? std::numeric_limits<long long>::max()
-                                             : static_cast<long long>(std::numeric_limits<Int>::max());
+                    ? std::numeric_limits<long long>::max()
+                    : static_cast<long long>(std::numeric_limits<Int>::max());
 
                 fi.integer_min = lo;
                 fi.integer_max = hi;
-                fi.get_integer = [](const void *component) -> long long {
-                    return static_cast<long long>(static_cast<const Owner *>(component)->*MemberPtr);
-                };
+                fi.get_integer = [](const void *component) -> long long { return static_cast<long long>(static_cast<const Owner *>(component)->*MemberPtr); };
                 if (!fd.read_only) {
                     fi.set_integer = [](void *component, long long value) {
                         static_cast<Owner *>(component)->*MemberPtr = static_cast<FieldT>(static_cast<Int>(std::clamp(value, lo, hi)));

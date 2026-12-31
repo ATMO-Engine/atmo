@@ -28,8 +28,7 @@ template <> struct atmo::meta::ComponentMeta<atmo::core::components::UICanvas> {
     static constexpr const char *name = "UICanvas";
     static constexpr const char *category = "UI";
     static constexpr auto fields = std::make_tuple(
-        atmo::meta::field<&atmo::core::components::UICanvas::layer>("layer"),
-        atmo::meta::field<&atmo::core::components::UICanvas::visible>("visible"),
+        atmo::meta::field<&atmo::core::components::UICanvas::layer>("layer"), atmo::meta::field<&atmo::core::components::UICanvas::visible>("visible"),
         atmo::meta::field<&atmo::core::components::UICanvas::match_window>("match_window"));
 };
 

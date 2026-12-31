@@ -28,8 +28,7 @@ namespace atmo::core::ecs::entities
          * same type, in order, instead of being created as a second copy. A part the user deleted is not in the save,
          * so the matching skips it and it stays as initialize() made it. Saved children with no part left are created.
          */
-        template <typename Create, typename Load>
-        void LoadChildren(Entity &parent, const std::vector<EntityData> &children, Create &&create, Load &&load)
+        template <typename Create, typename Load> void LoadChildren(Entity &parent, const std::vector<EntityData> &children, Create &&create, Load &&load)
         {
             const std::vector<Entity> parts = parent.getChildren();
             std::size_t next_part = 0;
@@ -228,7 +227,9 @@ namespace atmo::core::ecs::entities
         }
 
         LoadChildren(
-            *this, data.children, [](const std::string &type) { return ecs::EntityRegistry::Create(type); },
+            *this,
+            data.children,
+            [](const std::string &type) { return ecs::EntityRegistry::Create(type); },
             [](Entity &child, const EntityData &child_data) { child.deserialize(child_data); });
     }
 
@@ -255,7 +256,9 @@ namespace atmo::core::ecs::entities
         }
 
         LoadChildren(
-            *this, data.children, [world](const std::string &type) { return ecs::EntityRegistry::CreateIn(world, type); },
+            *this,
+            data.children,
+            [world](const std::string &type) { return ecs::EntityRegistry::CreateIn(world, type); },
             [world](Entity &child, const EntityData &child_data) { child.deserializeInWorld(child_data, world); });
     }
 
