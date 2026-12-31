@@ -106,7 +106,7 @@ namespace atmo::meta
 
         void update(core::ecs::entities::Entity widget, void *value, const FieldInfo &field) const
         {
-            if (widget.isAlive() && !field.widget) {
+            if (!widget.isAlive() || !field.widget) {
                 return;
             }
 

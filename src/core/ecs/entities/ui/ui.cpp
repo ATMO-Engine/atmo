@@ -106,15 +106,17 @@ namespace atmo::core::ecs::entities
 
     void UI::configureSizingAxis(Clay_SizingAxis &sizing, const components::Layout::SizingAxis &axis)
     {
+        const auto *min_max = std::get_if<components::Layout::SizingAxis::MinMax>(&axis.size);
+        const auto *percent = std::get_if<float>(&axis.size);
         switch (axis.type) {
             case components::Layout::SizingAxis::SizingAxisType::FIT:
             case components::Layout::SizingAxis::SizingAxisType::GROW:
             case components::Layout::SizingAxis::SizingAxisType::FIXED:
-                sizing.size.minMax.min = std::get<components::Layout::SizingAxis::MinMax>(axis.size).min;
-                sizing.size.minMax.max = std::get<components::Layout::SizingAxis::MinMax>(axis.size).max;
+                sizing.size.minMax.min = min_max ? min_max->min : 0.0f;
+                sizing.size.minMax.max = min_max ? min_max->max : 0.0f;
                 break;
             case components::Layout::SizingAxis::SizingAxisType::PERCENT:
-                sizing.size.percent = common::math::Clamp(std::get<float>(axis.size), 0.0f, 1.0f);
+                sizing.size.percent = common::math::Clamp(percent ? *percent : 1.0f, 0.0f, 1.0f);
                 break;
         }
 

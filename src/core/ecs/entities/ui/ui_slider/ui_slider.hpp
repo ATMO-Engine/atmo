@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <variant>
 #include "clay.h"
 #include "core/ecs/entities/ui/ui_rect/ui_rect.hpp"
@@ -21,6 +22,14 @@ namespace atmo::core::components
         float handle_offset = 0.0f;
     };
 } // namespace atmo::core::components
+
+template <> struct atmo::meta::EnumNames<atmo::core::components::UISlider::SliderType> {
+    static constexpr std::array names{ "Int", "Float" };
+};
+
+template <> struct atmo::meta::DefaultWidget<std::variant<int, float>> {
+    static constexpr const char *value = "int_or_float";
+};
 
 template <> struct atmo::meta::ComponentMeta<atmo::core::components::UISlider> {
     static constexpr const char *name = "UISlider";

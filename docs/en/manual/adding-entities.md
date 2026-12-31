@@ -170,13 +170,26 @@ These field types have a widget in the inspector:
 
 | Type                                                | Widget                                      |
 | --------------------------------------------------- | ------------------------------------------- |
-| `int`, `float`, `bool`, `std::string`               | `int`, `float`, `bool`, `string`            |
+| `float`, `bool`, `std::string`                      | `float`, `bool`, `string`                   |
+| Any integer type (`int`, `std::uint16_t`, ...)      | `int`, clamped to the range of the type     |
+| An enum                                             | `enum`: a button, a click selects the next value |
+| A structure with a [[ComponentMeta]]                | `struct`: its own fields, indented          |
 | [[Vector2]], [[Vector2i]], [[Vector3]], [[Vector4]] | `vector2`, `vector2i`, `vector3`, `vector4` |
 | [[types::Color]]                                    | `color_picker`                              |
 | `std::vector` of a type with a widget               | `vector`                                    |
+| [[Layout]] `width` and `height`                     | `sizing_axis`: the sizing type, then its size |
+| `std::variant<int, float>`                          | `int_or_float`                              |
 
-`file_path` and `subresource_list` are set by name or by the field type. Any other type, such as an enum, a `uint16_t` or a
-structure, is shown without a way to change it. [[Vector3i]] and [[Vector4i]] name a widget that does not exist.
+An enum shows the names given by an [[EnumNames]] specialization next to it, and the numbers without one:
+
+```cpp
+template <> struct atmo::meta::EnumNames<MyComponent::Mode> {
+    static constexpr std::array names{ "Idle", "Running" };
+};
+```
+
+`file_path` and `subresource_list` are set by name or by the field type. Any other type, such as a `std::variant` other
+than the two above, is shown without a way to change it. [[Vector3i]] and [[Vector4i]] name a widget that does not exist.
 
 A new widget is registered in the [[WidgetRegistry]] with [[ATMO_REGISTER_WIDGET]]: see `src/editor/widgets/`.
 [[DefaultWidget]] selects it for a type.

@@ -216,6 +216,26 @@ namespace atmo::editor
             ti_vector.emplace_back(std::make_pair(id, ti));
         });
 
+        // The widgets write through pointers into the entity's components, taken now. A component added or removed
+        // later moves the entity to another table and its data with it: the inspector is then made again, once, unless
+        // it was made again in between (its first child is then another entity).
+        update_fns.push_back([entity, parent, &update_fns, table = ecs_get_table(entity.world().c_ptr(), entity.id()), queued = std::make_shared<bool>(false)]() {
+            if (*queued || !entity.is_alive() || ecs_get_table(entity.world().c_ptr(), entity.id()) == table)
+                return;
+            *queued = true;
+            auto children = parent.getChildren();
+            const flecs::entity_t first = children.empty() ? 0 : children[0].getHandle().id();
+            core::SignalQueue::Enqueue([entity, parent, &update_fns, first]() {
+                auto current = parent.getChildren();
+                const flecs::entity_t now_first = current.empty() ? 0 : current[0].getHandle().id();
+                if (!entity.is_alive() || !parent.isAlive() || now_first != first)
+                    return;
+                for (auto &child : current) child.destroy();
+                update_fns.clear();
+                entityComponentFoldableTreeinit(entity, parent, update_fns);
+            });
+        });
+
         for (auto &entity_ti : ti_vector) {
             auto child_UI = core::ecs::EntityRegistry::Create<core::ecs::entities::UIFoldableTreeItem>("Entity::UI::UIRect::UIFoldableTreeItem");
             auto &child_UI_layout = child_UI->getComponentMutable<core::components::Layout>();
