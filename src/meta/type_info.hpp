@@ -1,11 +1,14 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <tuple>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "flecs.h"
@@ -35,6 +38,21 @@ namespace atmo::meta
 
         void (*get)(const void *component, void *out) = nullptr;
         void (*set)(void *component, const void *value) = nullptr;
+
+        // Populated when the field is an integer (other than bool) or an enum: read and write it as a long long, whatever
+        // its size. set_integer clamps to [integer_min, integer_max], the range of the type (of its underlying type for an enum).
+        long long (*get_integer)(const void *component) = nullptr;
+        void (*set_integer)(void *component, long long value) = nullptr;
+        long long integer_min = 0;
+        long long integer_max = 0;
+
+        // Populated when the field is an enum with EnumNames: the name of value i is enum_names[i].
+        const char *const *enum_names = nullptr;
+        std::size_t enum_count = 0;
+
+        // Populated when the field's type has a ComponentMeta: the TypeInfo of that type, whose fields are at
+        // (component + offset) + their own offset.
+        const struct TypeInfo *(*nested_type)() = nullptr;
 
         // Populated when the field type is std::vector<T> (plain) or std::vector<shared_ptr<SubResource-derived>>.
         bool is_vector = false;
@@ -72,8 +90,24 @@ namespace atmo::meta
         bool (*from_json)(void *component, std::string_view json) = nullptr;
     };
 
+    template <HasComponentMeta T> TypeInfo make_type_info();
+
     namespace detail
     {
+        template <typename T> constexpr const char *default_widget_for()
+        {
+            if constexpr (DefaultWidget<T>::value != nullptr)
+                return DefaultWidget<T>::value;
+            else if constexpr (std::is_enum_v<T>)
+                return "enum";
+            else if constexpr (std::is_integral_v<T> && !std::is_same_v<T, bool>)
+                return "int";
+            else if constexpr (HasComponentMeta<T>)
+                return "struct";
+            else
+                return nullptr;
+        }
+
         template <typename Owner, auto MemberPtr> std::size_t member_offset()
         {
             alignas(Owner) std::byte storage[sizeof(Owner)]{};
@@ -91,7 +125,7 @@ namespace atmo::meta
             fi.label = fd.label;
             fi.tooltip = fd.tooltip;
             fi.category = fd.category;
-            fi.widget = fd.widget ? fd.widget : DefaultWidget<FieldT>::value;
+            fi.widget = fd.widget ? fd.widget : default_widget_for<FieldT>();
             fi.read_only = fd.read_only;
             fi.has_range = fd.has_range;
             fi.range_min = fd.range_min;
@@ -111,6 +145,37 @@ namespace atmo::meta
                     if constexpr (std::derived_from<Owner, core::resource::SubResource>) {
                         owner->onFieldChanged();
                     }
+                };
+            }
+
+            if constexpr (std::is_enum_v<FieldT> || (std::is_integral_v<FieldT> && !std::is_same_v<FieldT, bool>)) {
+                using Int = typename std::conditional_t<std::is_enum_v<FieldT>, std::underlying_type<FieldT>, std::type_identity<FieldT>>::type;
+                // A 64-bit unsigned type does not fit in a long long: its range is cut to the positive half.
+                static constexpr long long lo = static_cast<long long>(std::numeric_limits<Int>::min());
+                static constexpr long long hi = std::cmp_greater(std::numeric_limits<Int>::max(), std::numeric_limits<long long>::max())
+                    ? std::numeric_limits<long long>::max()
+                    : static_cast<long long>(std::numeric_limits<Int>::max());
+
+                fi.integer_min = lo;
+                fi.integer_max = hi;
+                fi.get_integer = [](const void *component) -> long long { return static_cast<long long>(static_cast<const Owner *>(component)->*MemberPtr); };
+                if (!fd.read_only) {
+                    fi.set_integer = [](void *component, long long value) {
+                        static_cast<Owner *>(component)->*MemberPtr = static_cast<FieldT>(static_cast<Int>(std::clamp(value, lo, hi)));
+                    };
+                }
+            }
+
+            if constexpr (HasEnumNames<FieldT>) {
+                static constexpr auto names = EnumNames<FieldT>::names;
+                fi.enum_names = names.data();
+                fi.enum_count = names.size();
+            }
+
+            if constexpr (HasComponentMeta<FieldT>) {
+                fi.nested_type = []() -> const TypeInfo * {
+                    static const TypeInfo nested = make_type_info<FieldT>();
+                    return &nested;
                 };
             }
 

@@ -24,13 +24,17 @@ namespace atmo::editor
 
         auto scene = m_engine.getECS().getCurrentScene();
 
+        auto ui_canvas = core::ecs::EntityRegistry::Create<core::ecs::entities::UICanvas>("Entity::UICanvas");
+        ui_canvas->getComponentMutable<core::components::UICanvas>().match_window = true;
+        ui_canvas->setParent(*scene);
+
         auto window_ui_container = core::ecs::EntityRegistry::Create<core::ecs::entities::UI>("Entity::UI");
         auto &window_ui_container_layout = window_ui_container->getComponentMutable<core::components::Layout>();
         window_ui_container_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
         window_ui_container_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
         window_ui_container_layout.direction = core::components::Layout::Direction::Vertical;
         window_ui_container_layout.child_alignment.horizontal = core::components::Layout::ChildAlignment::Center;
-        window_ui_container->setParent(*scene);
+        window_ui_container->setParent(*ui_canvas);
 
         auto topbar_container = core::ecs::EntityRegistry::Create<core::ecs::entities::UI>("Entity::UI");
         auto &topbar_container_layout = topbar_container->getComponentMutable<core::components::Layout>();
@@ -77,7 +81,7 @@ namespace atmo::editor
         new_project_name_input->setPlaceholder("New Project Name");
         new_project_name_input->setParent(*topbar);
 
-        create_btn->getSignal<>("Released").connect([&engine = m_engine, window_ui_container, input_handle = new_project_name_input->getHandle()]() {
+        create_btn->getSignal<>("Released").connect([&engine = m_engine, ui_canvas, input_handle = new_project_name_input->getHandle()]() {
             auto input = core::ecs::entities::UITextInput(input_handle);
             std::string project_name = input.getText();
             if (project_name.empty())
@@ -90,8 +94,8 @@ namespace atmo::editor
                 return;
             }
 
-            core::SignalQueue::Enqueue([&engine, window_ui_container, project_name]() {
-                window_ui_container->destroy();
+            core::SignalQueue::Enqueue([&engine, ui_canvas, project_name]() {
+                ui_canvas->destroy();
                 engine.launchEditor("user://projects/" + project_name);
             });
         });
@@ -119,12 +123,11 @@ namespace atmo::editor
 
         for (auto project : found_projects) {
             std::filesystem::path project_root = std::filesystem::path(project).parent_path().parent_path();
-            makeProjectButton(*list, window_ui_container, project_root.string());
+            makeProjectButton(*list, ui_canvas, project_root.string());
         }
     }
 
-    void
-    ProjectExplorer::makeProjectButton(core::ecs::entities::UI parent, std::shared_ptr<core::ecs::entities::UI> window_ui_container, std::string project_path)
+    void ProjectExplorer::makeProjectButton(core::ecs::entities::UI parent, std::shared_ptr<core::ecs::entities::UICanvas> ui_canvas, std::string project_path)
     {
         auto btn = core::ecs::EntityRegistry::Create<core::ecs::entities::UIButton>("Entity::UI::UIRect::UIButton");
         auto btn_label = core::ecs::EntityRegistry::Create<core::ecs::entities::UILabel>("Entity::UI::UILabel");
@@ -140,9 +143,9 @@ namespace atmo::editor
         btn_label->getComponentMutable<core::components::UI>().modulate = core::types::Color::BLACK;
         btn_label->setParent(*btn);
 
-        btn->getSignal<>("Released").connect([&engine = m_engine, window_ui_container, project_path]() {
-            core::SignalQueue::Enqueue([&engine, window_ui_container, project_path]() {
-                window_ui_container->destroy();
+        btn->getSignal<>("Released").connect([&engine = m_engine, ui_canvas, project_path]() {
+            core::SignalQueue::Enqueue([&engine, ui_canvas, project_path]() {
+                ui_canvas->destroy();
                 engine.launchEditor(project_path);
             });
         });

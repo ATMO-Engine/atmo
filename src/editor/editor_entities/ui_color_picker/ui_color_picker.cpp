@@ -39,6 +39,7 @@ namespace atmo::core::ecs::entities
         auto colorName = core::ecs::EntityRegistry::Create<UILabel>("Entity::UI::UILabel");
         colorName->setText(labelText);
         colorName->setFontSize(16);
+        colorName->getComponentMutable<core::components::UI>().modulate = core::types::Color::WHITE;
         colorName->rename(rowName + "label");
         colorName->setParent(*color_panel);
 

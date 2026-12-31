@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -48,6 +49,10 @@ namespace atmo::core::components
     };
 } // namespace atmo::core::components
 
+template <> struct atmo::meta::EnumNames<atmo::core::components::UIInput::InputType> {
+    static constexpr std::array names{ "Text", "Int", "Float" };
+};
+
 template <> struct atmo::meta::ComponentMeta<atmo::core::components::UIInput> {
     static constexpr const char *name = "UIInput";
     static constexpr const char *category = "UI";
@@ -60,7 +65,11 @@ template <> struct atmo::meta::ComponentMeta<atmo::core::components::UIInput> {
         atmo::meta::field<&atmo::core::components::UIInput::font_size>("font_size"),
         atmo::meta::field<&atmo::core::components::UIInput::font_path>("font_path").withWidget("file_path"),
         atmo::meta::field<&atmo::core::components::UIInput::text_color>("text_color").withWidget("color_picker"),
-        atmo::meta::field<&atmo::core::components::UIInput::placeholder_color>("placeholder_color").withWidget("color_picker"));
+        atmo::meta::field<&atmo::core::components::UIInput::placeholder_color>("placeholder_color").withWidget("color_picker"),
+        atmo::meta::field<&atmo::core::components::UIInput::caret_color>("caret_color"),
+        atmo::meta::field<&atmo::core::components::UIInput::selection_color>("selection_color"),
+        atmo::meta::field<&atmo::core::components::UIInput::background_color>("background_color"),
+        atmo::meta::field<&atmo::core::components::UIInput::focus_color>("focus_color"));
 };
 
 namespace atmo::core::ecs::entities

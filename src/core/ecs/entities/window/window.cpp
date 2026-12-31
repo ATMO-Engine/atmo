@@ -1,22 +1,14 @@
 #include "window.hpp"
 
-#include "SDL3/SDL_keyboard.h"
-#include "SDL3/SDL_stdinc.h"
 #include "core/args/arg_manager.hpp"
 #include "core/ecs/components.hpp"
-#include "core/ecs/entities/ui/ui.hpp"
 #include "core/ecs/entity_registry.hpp"
 #include "core/ecs/world_context.hpp"
-#include "core/input/input_manager.hpp"
 #include "core/types.hpp"
-#include "impl/clay_canvas_renderer.hpp"
 #include "meta/auto_register.hpp"
 #include "project/project_manager.hpp"
 #include "server/rendering/rendering_server.hpp"
 #include "spdlog/spdlog.h"
-
-#define CLAY_IMPLEMENTATION
-#include <clay.h>
 
 namespace atmo::core::ecs::entities
 {
@@ -28,11 +20,6 @@ namespace atmo::core::ecs::entities
 
         world->system("PollEvents").kind(flecs::PreUpdate).run([](flecs::iter &it) { server::rendering::RenderingServer::Instance().pollEvents(); });
 
-        world->system<components::Window>("Draw").kind(flecs::PostUpdate).each([](flecs::iter &it, size_t i, components::Window &window) {
-            entities::Window entity(it.entity(i));
-            entity.draw(window, it.delta_time());
-        });
-
         world->observer<components::Window>().event(flecs::OnRemove).each([](flecs::entity e, components::Window &window) {
             auto &rendering_server = server::rendering::RenderingServer::Instance();
             if (auto *ctx = e.world().try_get_mut<components::WorldContext>();
@@ -42,18 +29,8 @@ namespace atmo::core::ecs::entities
                 ctx->viewport = {};
             }
 
-            rendering_server.canvasItemFree(window.ui_item);
-            rendering_server.canvasFree(window.ui_canvas);
             rendering_server.windowFree(window.rid);
-            window.ui_item = {};
-            window.ui_canvas = {};
             window.rid = {};
-
-            if (window.clay_context && Clay_GetCurrentContext() == window.clay_context)
-                Clay_SetCurrentContext(nullptr);
-            window.clay_context = nullptr;
-            SDL_free(window.clay_arena.memory);
-            window.clay_arena = {};
 
             if (window.close_callback.has_value()) {
                 window.close_callback.value()();
@@ -74,19 +51,6 @@ namespace atmo::core::ecs::entities
         ctx->viewport_dpi = rendering_server.windowGetDpiScale(window->rid);
     }
 
-    static void InitClayContext(components::Window &window)
-    {
-        auto totalMemSize = Clay_MinMemorySize();
-        window.clay_arena = Clay_CreateArenaWithCapacityAndMemory(totalMemSize, SDL_malloc(totalMemSize));
-
-        window.clay_context =
-            Clay_Initialize(window.clay_arena, { (float)window.size.x, (float)window.size.y }, { .errorHandlerFunction = [](Clay_ErrorData errorData) {
-                                spdlog::error("Clay error: {}", errorData.errorText.chars);
-                            } });
-
-        Clay_SetMeasureTextFunction(impl::ClayMeasureText, nullptr);
-    }
-
     void Window::initialize()
     {
         Entity::initialize();
@@ -97,7 +61,6 @@ namespace atmo::core::ecs::entities
         if (args::ArgManager::Get<bool>("--headless")) {
             window.headless = true;
             window.dpi_scale = { 1.0f, 1.0f };
-            InitClayContext(window);
             return;
         }
 
@@ -120,24 +83,14 @@ namespace atmo::core::ecs::entities
             ctx->viewport_dpi = window.dpi_scale;
             rendering_server.viewportSetCanvas(viewport, ctx->canvas);
         }
-        window.ui_canvas = rendering_server.canvasCreate();
-        window.ui_item = rendering_server.canvasItemCreate(window.ui_canvas);
-        rendering_server.viewportAttachCanvas(viewport, window.ui_canvas, 1);
         rendering_server.windowSetEventCallback(window.rid, [handle = p_handle](const server::rendering::WindowEvent &event) {
             switch (event.type) {
                 case server::rendering::WindowEventType::QuitRequested:
                     handle.destruct();
                     break;
                 case server::rendering::WindowEventType::Resized:
-                    {
-                        entities::Window entity(handle);
-                        if (Clay_Context *context = entity.getComponent<components::Window>().clay_context) {
-                            Clay_SetCurrentContext(context);
-                            Clay_SetLayoutDimensions({ static_cast<float>(event.size.x), static_cast<float>(event.size.y) });
-                        }
-                        RefreshWorldViewport(handle);
-                        break;
-                    }
+                    RefreshWorldViewport(handle);
+                    break;
                 case server::rendering::WindowEventType::DisplayScaleChanged:
                     {
                         entities::Window entity(handle);
@@ -148,8 +101,6 @@ namespace atmo::core::ecs::entities
                     }
             }
         });
-
-        InitClayContext(window);
     }
 
     bool Window::setTitle(const std::string &name)
@@ -194,40 +145,6 @@ namespace atmo::core::ecs::entities
             return false;
 
         return server::rendering::RenderingServer::Instance().windowSetIcon(window->rid, icon);
-    }
-
-    void Window::draw(components::Window &window, float delta_time)
-    {
-        if (window.headless || !window.clay_context)
-            return;
-
-        Clay_SetCurrentContext(window.clay_context);
-
-        bool clickState = false;
-        auto pos = core::InputManager::GetMousePosition();
-
-        if (core::InputManager::IsJustPressed("ui_click") || core::InputManager::IsPressed("ui_click")) {
-            clickState = true;
-        }
-        Clay_SetPointerState({ pos.x, pos.y }, clickState);
-
-        const auto scroll = core::InputManager::GetScrollDelta("ui_scroll").first;
-        const bool shift = (SDL_GetModState() & SDL_KMOD_SHIFT) != 0;
-        if (window.scroller.update({ scroll.x, scroll.y }, shift, p_handle.world().get_info()->delta_time_raw))
-            core::InputManager::ConsumeScroll("ui_scroll");
-
-        Clay_BeginLayout();
-        for (auto &child : getChildren(true)) {
-            auto wrapped = EntityRegistry::Wrap(child);
-            auto *ui = dynamic_cast<entities::UI *>(wrapped.get());
-            if (ui && !child.getParent().hasComponent<components::UI>())
-                ui->internalDraw(delta_time);
-        }
-        const Clay_RenderCommandArray commands = Clay_EndLayout();
-
-        server::rendering::CanvasCommandWriter writer;
-        impl::ClayRenderCommands(commands, writer, window.dpi_scale.x);
-        server::rendering::RenderingServer::Instance().canvasItemSetCommands(window.ui_item, std::move(writer));
     }
 
     void Window::onClose(std::function<void()> callback)

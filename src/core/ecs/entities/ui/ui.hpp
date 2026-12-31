@@ -59,6 +59,12 @@ namespace atmo::core::ecs::entities
 
         std::shared_ptr<entities::Window> getWindow() const;
 
+        /**
+         * @brief The canvas that draws this entity: its first ancestor that is not a UI entity, if that one is a UICanvas.
+         * @return The canvas, or an invalid entity when this entity is not drawn.
+         */
+        Entity getCanvas() const;
+
         bool isPointerOver() const;
 
     protected:

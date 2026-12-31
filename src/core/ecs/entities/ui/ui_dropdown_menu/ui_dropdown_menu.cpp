@@ -2,13 +2,13 @@
 #include "clay.h"
 #include "core/ecs/entities/ui/ui.hpp"
 #include "core/ecs/entities/ui/ui_button/ui_button.hpp"
+#include "core/ecs/entities/ui/ui_canvas/ui_canvas.hpp"
 #include "core/ecs/entities/ui/ui_label/ui_label.hpp"
 #include "core/ecs/entities/ui/ui_layout.hpp"
 #include "core/ecs/entities/ui/ui_rect/ui_rect.hpp"
 #include "core/ecs/entity_registry.hpp"
 #include "core/event/event_registry.hpp"
 #include "core/event/events/ui_event/dropdown_group_event/dropdown_group_event.hpp"
-#include "core/input/input_manager.hpp"
 #include "core/types.hpp"
 #include "meta/auto_register.hpp"
 
@@ -36,7 +36,7 @@ namespace atmo::core::ecs::entities
         auto handle = p_handle;
         auto eventId = event::EventRegistry::SetCallBack<event::events::DropdownGroupEvent>([handle](event::events::DropdownGroupEvent *evt) {
             auto dropDownEntity = UiDropdownMenu(handle);
-            if (!dropDownEntity.isAlive())
+            if (!dropDownEntity.isAlive() || !dropDownEntity.hasParts())
                 return;
             auto &dropdown = dropDownEntity.getComponentMutable<components::UiDropdownMenu>();
             if (dropdown.group == 0 || dropdown.group != evt->group_id || static_cast<flecs::entity_t>(dropDownEntity.getID()) == evt->sender_id)
@@ -89,9 +89,16 @@ namespace atmo::core::ecs::entities
         return UIRect(getChildren()[1]);
     }
 
+    bool UiDropdownMenu::hasParts() const
+    {
+        const auto children = getChildren();
+        return children.size() >= 2 && children[0].hasComponent<components::UILabel>() && children[1].hasComponent<components::UIRect>();
+    }
+
     void UiDropdownMenu::setText(const std::string &text)
     {
-        getLabel().setText(text);
+        if (hasParts())
+            getLabel().setText(text);
     }
 
     Clay_ElementDeclaration UiDropdownMenu::buildDecl()
@@ -146,7 +153,10 @@ namespace atmo::core::ecs::entities
     bool UiDropdownMenu::updateAim(float delta_time)
     {
         auto &dropdown = getComponentMutable<components::UiDropdownMenu>();
-        const auto mouse = core::InputManager::GetMousePosition();
+        const auto mouse = UICanvas::PointerPosition();
+
+        if (!hasParts())
+            return false;
 
         if (!dropdown.is_open || isHovered()) {
             dropdown.aim_sample = mouse;
@@ -202,14 +212,19 @@ namespace atmo::core::ecs::entities
 
     void UiDropdownMenu::draw(float delta_time)
     {
+        if (!hasParts()) {
+            UIButton::draw(delta_time);
+            return;
+        }
+
         const bool blocked = isBlockedBySibling();
         if (!blocked)
             UIButton::draw(delta_time);
 
+        auto &dropdown = getComponentMutable<components::UiDropdownMenu>();
         auto label = getLabel();
         label.getComponentMutable<components::UI>().visible = !label.getText().empty();
 
-        auto &dropdown = getComponentMutable<components::UiDropdownMenu>();
         dropdown.depth = s_draw_depth[dropdown.group];
         bool is_hovered = !blocked && isHovered();
         bool aiming = updateAim(delta_time);

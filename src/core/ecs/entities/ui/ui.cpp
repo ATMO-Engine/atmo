@@ -1,5 +1,6 @@
 #include "ui.hpp"
 #include "common/math.hpp"
+#include "core/ecs/entities/ui/ui_canvas/ui_canvas.hpp"
 #include "core/ecs/entities/ui/ui_layout.hpp"
 #include "core/ecs/entities/window/window.hpp"
 #include "meta/auto_register.hpp"
@@ -111,15 +112,17 @@ namespace atmo::core::ecs::entities
 
     void UI::configureSizingAxis(Clay_SizingAxis &sizing, const components::Layout::SizingAxis &axis)
     {
+        const auto *min_max = std::get_if<components::Layout::SizingAxis::MinMax>(&axis.size);
+        const auto *percent = std::get_if<float>(&axis.size);
         switch (axis.type) {
             case components::Layout::SizingAxis::SizingAxisType::FIT:
             case components::Layout::SizingAxis::SizingAxisType::GROW:
             case components::Layout::SizingAxis::SizingAxisType::FIXED:
-                sizing.size.minMax.min = std::get<components::Layout::SizingAxis::MinMax>(axis.size).min;
-                sizing.size.minMax.max = std::get<components::Layout::SizingAxis::MinMax>(axis.size).max;
+                sizing.size.minMax.min = min_max ? min_max->min : 0.0f;
+                sizing.size.minMax.max = min_max ? min_max->max : 0.0f;
                 break;
             case components::Layout::SizingAxis::SizingAxisType::PERCENT:
-                sizing.size.percent = common::math::Clamp(std::get<float>(axis.size), 0.0f, 1.0f);
+                sizing.size.percent = common::math::Clamp(percent ? *percent : 1.0f, 0.0f, 1.0f);
                 break;
         }
 
@@ -141,16 +144,21 @@ namespace atmo::core::ecs::entities
 
     bool UI::isPointerOver() const
     {
-        const auto window = getWindow();
-        if (!window || !hasComponent<components::UI>())
+        // The element ids and the pointer state are those of the Clay context of the canvas that draws this entity.
+        const Entity canvas = getCanvas();
+        if (!canvas.isAlive() || !hasComponent<components::UI>())
             return false;
 
-        Clay_Context *context = window->getComponent<components::Window>().clay_context;
+        Clay_Context *context = canvas.getComponent<components::UICanvas>().clay_context;
         if (!context)
             return false;
 
+        Clay_Context *previous = Clay_GetCurrentContext();
         Clay_SetCurrentContext(context);
-        return Clay_PointerOver(getComponent<components::UI>().element_id);
+        const bool over = Clay_PointerOver(getComponent<components::UI>().element_id);
+        if (previous)
+            Clay_SetCurrentContext(previous);
+        return over;
     }
 
     std::shared_ptr<entities::Window> UI::getWindow() const
@@ -165,6 +173,17 @@ namespace atmo::core::ecs::entities
         }
 
         return nullptr;
+    }
+
+    Entity UI::getCanvas() const
+    {
+        flecs::entity current = p_handle.parent();
+
+        while (current.is_valid() && current.has<components::UI>()) current = current.parent();
+
+        if (current.is_valid() && current.has<components::UICanvas>())
+            return Entity(current);
+        return Entity();
     }
 } // namespace atmo::core::ecs::entities
 

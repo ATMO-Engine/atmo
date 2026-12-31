@@ -1,5 +1,6 @@
 #include "ui_slider.hpp"
 #include <algorithm>
+#include "core/ecs/entities/ui/ui_canvas/ui_canvas.hpp"
 #include "core/ecs/entities/ui/ui_rect/ui_rect.hpp"
 #include "core/ecs/entity_registry.hpp"
 #include "core/input/input_manager.hpp"
@@ -73,7 +74,8 @@ namespace atmo::core::ecs::entities
 
         float fmin = std::visit([](auto v) { return static_cast<float>(v); }, comp.min);
         float fmax = std::visit([](auto v) { return static_cast<float>(v); }, comp.max);
-        float clamped = std::clamp(value, fmin, fmax);
+        // std::clamp needs low <= high: a slider whose min was set above its max clamps to the range between them.
+        float clamped = std::clamp(value, std::min(fmin, fmax), std::max(fmin, fmax));
 
         if (comp.type == components::UISlider::SliderType::Int) {
             comp.value = static_cast<int>(clamped);
@@ -97,6 +99,8 @@ namespace atmo::core::ecs::entities
     {
         Clay_ElementDeclaration d = UIRect::buildDecl();
         d.id = CLAY_IDI("UISlider", static_cast<uint32_t>(getID()));
+        const float left = static_cast<float>(d.layout.padding.left) + getComponent<components::UISlider>().handle_offset;
+        d.layout.padding.left = static_cast<uint16_t>(std::clamp(left, 0.0f, 65535.0f));
         return d;
     }
 
@@ -108,7 +112,7 @@ namespace atmo::core::ecs::entities
         if (elementData.found)
             comp.bounds = elementData.boundingBox;
 
-        auto mousePos = core::InputManager::GetMousePosition();
+        auto mousePos = UICanvas::PointerPosition();
         bool isHovered = Clay_Hovered();
 
         if (isHovered && core::InputManager::IsJustPressed("ui_click"))
@@ -124,17 +128,24 @@ namespace atmo::core::ecs::entities
             setValue(newValue);
         }
 
-        // Positionne l'indicateur via padding left
         if (comp.bounds.width > 0.0f) {
             float fmin = std::visit([](auto v) { return static_cast<float>(v); }, comp.min);
             float fmax = std::visit([](auto v) { return static_cast<float>(v); }, comp.max);
             float fval = std::visit([](auto v) { return static_cast<float>(v); }, comp.value);
 
-            float percent = (fval - fmin) / (fmax - fmin);
-            float offsetX = percent * (comp.bounds.width - 4.0f);
+            float handle_width = 0.0f;
+            const auto children = getChildren();
+            if (!children.empty() && children[0].hasComponent<core::components::UI>()) {
+                Clay_ElementData handle_data = Clay_GetElementData(children[0].getComponent<core::components::UI>().element_id);
+                if (handle_data.found)
+                    handle_width = handle_data.boundingBox.width;
+            }
 
-            auto &layout = getComponentMutable<core::components::Layout>();
-            layout.padding.left = static_cast<uint16_t>(offsetX);
+            const float range = fmax - fmin;
+            const float percent = range != 0.0f ? std::clamp((fval - fmin) / range, 0.0f, 1.0f) : 0.0f;
+            const auto &padding = getComponent<core::components::Layout>().padding;
+            const float track = comp.bounds.width - handle_width - static_cast<float>(padding.left) - static_cast<float>(padding.right);
+            comp.handle_offset = percent * std::max(track, 0.0f);
         }
     }
 } // namespace atmo::core::ecs::entities

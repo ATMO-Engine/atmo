@@ -154,13 +154,17 @@ namespace atmo::editor
 
         auto scene = m_engine.getECS().getCurrentScene();
 
+        m_ui_canvas = core::ecs::EntityRegistry::Create<core::ecs::entities::UICanvas>("Entity::UICanvas");
+        m_ui_canvas->getComponentMutable<core::components::UICanvas>().match_window = true;
+        m_ui_canvas->setParent(*scene);
+
         auto window_ui_container = core::ecs::EntityRegistry::Create<core::ecs::entities::UI>("Entity::UI");
         auto &window_ui_container_layout = window_ui_container->getComponentMutable<core::components::Layout>();
         window_ui_container_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
         window_ui_container_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
         window_ui_container_layout.direction = core::components::Layout::Direction::Vertical;
         window_ui_container_layout.child_alignment.horizontal = core::components::Layout::ChildAlignment::Center;
-        window_ui_container->setParent(*scene);
+        window_ui_container->setParent(*m_ui_canvas);
 
         m_menu_bar = makePlatformMenuBar();
         m_menu_bar->build(core::ecs::entities::Window(scene->getParent()), m_commands, *window_ui_container);
@@ -224,6 +228,7 @@ namespace atmo::editor
             editor_select_label->setParent(*editor_select);
             auto &editor_select_btn = editor_select->getComponentMutable<core::components::UIButton>();
             editor_select_btn.group = 2;
+            editor_select_btn.group_highlight = true;
             editor_select_btn.toggle = true;
             editor_select->setParent(*m_topbar);
             editor_select->getSignal<bool>("Toggle").connect([this, editor_select, index, editor_name = std::string(editor->name())](bool new_state) {
@@ -517,7 +522,7 @@ namespace atmo::editor
     void EditorManager::openNewEditorSelectionPopup()
     {
         auto open_editor_popup = core::ecs::EntityRegistry::Create<core::ecs::entities::UIPopup>("Entity::UI::UIRect::UIPopup");
-        open_editor_popup->setParent(*m_engine.getECS().getCurrentScene());
+        open_editor_popup->setParent(*m_ui_canvas);
         auto open_editor_bg = core::ecs::EntityRegistry::Create<core::ecs::entities::UIRect>("Entity::UI::UIRect");
         open_editor_bg->getComponentMutable<core::components::Layout>().width.type = core::components::Layout::SizingAxis::SizingAxisType::PERCENT;
         open_editor_bg->getComponentMutable<core::components::Layout>().width.size = 0.35f;
@@ -541,6 +546,7 @@ namespace atmo::editor
         label->setText("atmo.open_new_editor");
         label->setFontBold(false);
         label->setFontSize(24);
+        label->getComponentMutable<core::components::UI>().modulate = core::types::Color::WHITE;
         label->setParent(*open_editor_top_bar);
         auto close_btn_holder = core::ecs::EntityRegistry::Create<core::ecs::entities::UI>("Entity::UI");
         close_btn_holder->getComponentMutable<core::components::Layout>().width.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
@@ -730,7 +736,7 @@ namespace atmo::editor
         auto draft = m_settings_draft;
 
         auto project_settings_popup = core::ecs::EntityRegistry::Create<core::ecs::entities::UIPopup>("Entity::UI::UIRect::UIPopup");
-        project_settings_popup->setParent(*m_engine.getECS().getCurrentScene());
+        project_settings_popup->setParent(*m_ui_canvas);
 
         auto project_settings = core::ecs::EntityRegistry::Create<core::ecs::entities::UIRect>("Entity::UI::UIRect");
         auto &project_settings_rect = project_settings->getComponentMutable<core::components::UIRect>();
@@ -866,6 +872,7 @@ namespace atmo::editor
         apply_btn_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
         apply_btn_label->setText("atmo.apply");
         apply_btn_label->setFontSize(12);
+        apply_btn_label->getComponentMutable<core::components::UI>().modulate = core::types::Color::WHITE;
         apply_btn_label->setParent(*apply_btn);
         apply_btn->setParent(*bottom_bar);
 

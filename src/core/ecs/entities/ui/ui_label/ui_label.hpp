@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -40,6 +41,14 @@ namespace atmo::core::components
         std::string m_loaded_font_path;
     };
 } // namespace atmo::core::components
+
+template <> struct atmo::meta::EnumNames<atmo::core::components::UILabel::WrapMode> {
+    static constexpr std::array names{ "Words", "Newlines", "None" };
+};
+
+template <> struct atmo::meta::EnumNames<atmo::core::components::UILabel::TextAlignment> {
+    static constexpr std::array names{ "Left", "Center", "Right" };
+};
 
 template <> struct atmo::meta::ComponentMeta<atmo::core::components::UILabel> {
     static constexpr const char *name = "Text";

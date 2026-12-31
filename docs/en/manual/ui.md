@@ -7,53 +7,98 @@ description: UI entities, how they are laid out, and what games can do with them
 
 # User interface
 
-UI entities draw over the game, in window coordinates: the camera does not move them.
+UI entities live in a [[entities::UICanvas]], which draws them over the game: the camera does not move them.
 
 ::: warning Limits
 The UI system is used by the editor and is not finished for games:
 
 - Scripts cannot read or change UI entities, or know that a button was pressed.
 - Most layout options cannot be changed in the inspector, and some are not stored in scene files.
-- Scenes with some of the widgets [cannot be opened again](#known-issues).
 
 :::
 
 ## Show a label {#first-label}
 
-1. In the scene editor, add a `UIRect` to the scene, and a `UILabel` inside it.
-2. Select the label and write its `text`.
-3. Press Play: the scene editor does not show UI entities.
+1. In the scene editor, add a `UIRect` to the scene. The editor puts it in a new `UICanvas`.
+2. Add a `UILabel` inside the `UIRect`, select it and write its `text`.
+3. The label shows in the scene view, in the frame of the game window. Pan and zoom move it with the rest of the view;
+   in the game, it stays on the screen whatever the camera does.
+
+## Canvas {#canvas}
+
+A `UICanvas` is the root of a UI: it lays out the UI entities that are its children and draws them over the world. A UI
+entity is drawn only if its first ancestor that is not UI is a canvas: a UI entity directly in the scene, or under a
+`Sprite2d`, is not drawn.
+
+When you add a UI entity in the scene editor to an entity that is neither UI nor a canvas, the editor creates a canvas
+there and puts the new entity in it.
+
+| Field          | Default | Description                                                                                                |
+| -------------- | ------- | ---------------------------------------------------------------------------------------------------------- |
+| `layer`        | 1       | Draw order: a higher layer is drawn over a lower one, and gets the mouse first. Below 0, under the world.  |
+| `visible`      | Yes     | Hides the canvas and all its UI.                                                                           |
+| `match_window` | No      | Lays out at the size of the window, instead of the size set in the [[project-settings\|project settings]]. |
+
+The canvas is laid out at the window size of the project settings, then scaled to the window with the same
+[[screen-sizes|stretch mode]] as the world. With the `disabled` stretch mode, or `match_window`, it is laid out at the
+real size of the window.
+
+Several canvases can be in a scene, for a HUD and a pause menu for example. The mouse goes to the highest layer that
+has a UI entity under it; the canvases under it do not see it. A canvas that fills the screen with a container takes
+the mouse everywhere, even where the container draws nothing.
+
+The scene editor shows the canvases but does not send them the mouse: buttons and fields do not react in the scene view.
 
 ## UI entities {#types}
 
-| Type                             | Draws                                   | Can be saved in a scene |
-| -------------------------------- | --------------------------------------- | ----------------------- |
-| [[entities::UI]]                 | Nothing: groups and places its children | Yes                     |
-| [[entities::UIRect]]             | A rectangle with a border and corners   | Yes                     |
-| [[entities::UILabel]]            | Text                                    | Yes                     |
-| [[entities::UIImage]]            | An image                                | Yes                     |
-| [[entities::UIButton]]           | A `UIRect` that reacts to the mouse     | Yes                     |
-| [[entities::UIInput]]            | A text field                            | Yes                     |
-| [[entities::UITextInput]]        | A text field for a string               | Yes                     |
-| [[entities::UINumberInput]]      | A text field for a number               | Yes                     |
-| [[entities::UICheckBox]]         | A checkbox                              | [No](#known-issues)     |
-| [[entities::UISlider]]           | A slider                                | [No](#known-issues)     |
-| [[entities::UiDropdownMenu]]     | A menu that opens under the mouse       | [No](#known-issues)     |
-| [[entities::UIFoldableTreeItem]] | A [row that folds its children](#tree)  | [No](#known-issues)     |
+| Type                             | Draws                                   |
+| -------------------------------- | --------------------------------------- |
+| [[entities::UI]]                 | Nothing: groups and places its children |
+| [[entities::UIRect]]             | A rectangle with a border and corners   |
+| [[entities::UILabel]]            | Text                                    |
+| [[entities::UIImage]]            | An image                                |
+| [[entities::UIButton]]           | A `UIRect` that reacts to the mouse     |
+| [[entities::UIInput]]            | A text field                            |
+| [[entities::UITextInput]]        | A text field for a string               |
+| [[entities::UINumberInput]]      | A text field for a number               |
+| [[entities::UICheckBox]]         | A checkbox                              |
+| [[entities::UISlider]]           | A slider                                |
+| [[entities::UiDropdownMenu]]     | A menu that opens under the mouse       |
+| [[entities::UIFoldableTreeItem]] | A [row that folds its children](#tree)  |
 
 The other UI types in the list belong to the editor.
 
-A UI entity must be the child of another UI entity, or of an entity that is not UI, in which case it is placed from the
-top-left corner of the window. Several UI entities directly in the scene are placed side by side.
+`UICheckBox`, `UISlider`, `UiDropdownMenu` and `UIFoldableTreeItem` create their parts as children when they are
+created. These are ordinary entities: they show in the scene tree, and you edit, rename or delete them like any other
+entity. They are saved with the scene. To change the color of a slider's handle, select the handle and change its
+`UIRect`.
+
+| Widget               | Its children, in order                                                                              |
+| -------------------- | --------------------------------------------------------------------------------------------------- |
+| `UICheckBox`         | The box (`UIImage`), which holds the tick (`UIImage`, shown while the box is checked)               |
+| `UISlider`           | The handle (`UIRect`)                                                                               |
+| `UiDropdownMenu`     | The label (`UILabel`), then the menu that opens (`UIRect`): put the items in the menu               |
+| `UIFoldableTreeItem` | The row (the chevron button, the title button, then the trailing area), then the children container |
+
+A widget finds its parts by their place among its children, not by their name. Keep them first, in this order: an
+entity you add to the widget itself goes after them.
+
+When the scene is loaded, the widget creates its parts again and the saved children fill them, by type and in order, so
+each part is there once, with what you changed on it. A part you deleted is created again with its default values when
+the scene is next loaded. Until then the widget works without it: a dropdown without its label or its menu is drawn as a
+plain button.
+
+The state of a widget is in its own component: `checked` on `CheckBox`, `value`, `min` and `max` on `UISlider`, `group`
+on `Dropdown`, `open` on `FoldableTreeItem`.
 
 ## UI {#ui-component}
 
 Every UI entity has this component:
 
-| Field      | Default | Description                                                                             |
-| ---------- | ------- | --------------------------------------------------------------------------------------- |
-| `visible`  | Yes     | Hides the entity and its children. Ignored on UI entities placed directly in the scene. |
-| `modulate` | White   | Tint. For a label, the color of the text.                                               |
+| Field      | Default | Description                                                         |
+| ---------- | ------- | ------------------------------------------------------------------- |
+| `visible`  | Yes     | Hides the entity and its children.                                  |
+| `modulate` | White   | Tint. For a label, the color of the text: a new label starts black. |
 
 ## Layout {#layout}
 
@@ -155,13 +200,15 @@ the row, and children go in `getChildContainer()`. `setOpen()` and `isOpen()` fo
 
 ## Text fields {#input}
 
-`UIInput` and its variants have these fields: `text`, `placeholder`, `input_type` (0 text, 1 integer, 2 decimal, in the
-scene file only), `multiline`, `read_only`, `password`, `max_length` and `font_size` (in the scene file only, 0 for no
-limit), `font_path`, `text_color` and `placeholder_color`.
+`UIInput` and its variants have these fields: `text`, `placeholder`, `input_type` (Text, Int or Float; saved as 0, 1 and
+2), `multiline`, `read_only`, `password`, `max_length` (0 for no limit), `font_size`, `font_path`, `text_color`,
+`placeholder_color`, `caret_color`, `selection_color`, `background_color` and `focus_color`.
 
 ## Known issues {#known-issues}
 
-- A scene or prefab saved with a `UICheckBox`, a `UISlider`, a `UiDropdownMenu` or a `UIFoldableTreeItem` makes the
-  engine crash when it is loaded. These widgets create their own children, which are saved with the scene and then created
-  twice. If a scene is already affected, remove the children of the widget from the file with a text editor.
+- UI entities that a scene saved by an older version holds outside a canvas are no longer drawn, and the scene editor
+  cannot move an entity to another parent. In the scene file, put them in the `children` of an entity of type
+  `Entity::UICanvas`.
+- On a canvas that is scaled by the stretch mode, the box of a text field given to the system for an input method editor
+  is in canvas coordinates, not window coordinates.
 - The default font is missing from exported games, unless the project contains it: see [[exporting#checklist]].

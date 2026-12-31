@@ -32,6 +32,27 @@ namespace atmo::core
             return s_world && s_world->is_readonly();
         }
 
+        static bool ShouldQueue()
+        {
+            return s_queue_depth > 0 || IsReadonly();
+        }
+
+        /// While alive, emitted signals are queued as they are during a system. Code that is not inside a system
+        /// uses it to act as a click does: a listener that creates entities then runs after the event being
+        /// dispatched, instead of adding listeners to the list that event is going through.
+        struct QueueScope {
+            QueueScope()
+            {
+                ++s_queue_depth;
+            }
+            ~QueueScope()
+            {
+                --s_queue_depth;
+            }
+            QueueScope(const QueueScope &) = delete;
+            QueueScope &operator=(const QueueScope &) = delete;
+        };
+
         static void Enqueue(std::function<void()> fn)
         {
             std::lock_guard lock(s_mutex);
@@ -53,6 +74,7 @@ namespace atmo::core
         }
 
         static inline flecs::world *s_world = nullptr;
+        static inline int s_queue_depth = 0;
         static inline std::mutex s_mutex;
         static inline std::vector<std::function<void()>> s_pending;
     };
@@ -90,7 +112,7 @@ namespace atmo::core
 
         void emit(Args... args)
         {
-            if (SignalQueue::IsReadonly()) {
+            if (SignalQueue::ShouldQueue()) {
                 SignalQueue::Enqueue([callbacks = m_callbacks, args...]() mutable {
                     for (auto &cb : callbacks) cb(args...);
                 });
@@ -151,6 +173,11 @@ namespace atmo::core::ecs::entities
 
         EntityData serialize() const;
         void deserializeJson(std::string_view data);
+        /**
+         * @brief Load @p data into this entity. A saved child fills the part of the same type that initialize() created
+         *        for the entity (the handle of a slider...), in order, instead of being created next to it: a widget saved
+         *        then loaded keeps its parts once, with their saved values. The other saved children are created.
+         */
         void deserialize(const EntityData &data);
 
         /**

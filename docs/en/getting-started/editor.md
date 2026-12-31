@@ -86,7 +86,7 @@ entity tree or the inspector, the wheel scrolls the panel.
 
 The red and green lines are the axes of the world, and the white rectangle is the size of the game window. `x` grows to
 the right and `y` downwards. Entities cannot be selected or moved with the mouse in the viewport: use the tree and the
-inspector. UI entities are only visible in the game.
+inspector. The UI of each [[page:ui#canvas|canvas]] is drawn in the white rectangle, but does not react to the mouse.
 
 ### Entity tree {#tree}
 

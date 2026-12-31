@@ -5,6 +5,7 @@
 #include "SDL3/SDL_keyboard.h"
 #include "clay.h"
 #include "core/ecs/entities/ui/ui.hpp"
+#include "core/ecs/entities/ui/ui_canvas/ui_canvas.hpp"
 #include "core/ecs/entities/ui/ui_input/ttf_text_layout.hpp"
 #include "core/ecs/entities/window/window.hpp"
 #include "core/ecs/entity_registry.hpp"
@@ -355,7 +356,7 @@ namespace atmo::core::ecs::entities
         if (!element.found)
             return st.editor.primary().head;
 
-        auto mouse = InputManager::GetMousePosition();
+        auto mouse = UICanvas::PointerPosition();
         float x = (mouse.x - element.boundingBox.x) * st.dpi_x + st.scroll_x;
         float y = st.multiline() ? (mouse.y - element.boundingBox.y) * st.dpi_y + st.scroll_y : st.layout.lineHeight() * 0.5f;
 

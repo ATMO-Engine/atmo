@@ -4,6 +4,7 @@
 #include <string>
 
 #include "core/ecs/entities/ui/ui.hpp"
+#include "core/ecs/entities/ui/ui_canvas/ui_canvas.hpp"
 #include "core/engine.hpp"
 
 #if !defined(ATMO_EXPORT)
@@ -17,7 +18,7 @@ namespace atmo::editor
         ~ProjectExplorer() = default;
 
         void init();
-        void makeProjectButton(core::ecs::entities::UI parent, std::shared_ptr<core::ecs::entities::UI> window_ui_container, std::string project_path);
+        void makeProjectButton(core::ecs::entities::UI parent, std::shared_ptr<core::ecs::entities::UICanvas> ui_canvas, std::string project_path);
 
     private:
         atmo::core::Engine &m_engine;

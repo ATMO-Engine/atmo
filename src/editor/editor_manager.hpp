@@ -11,6 +11,7 @@
 #include "core/ecs/entities/entity.hpp"
 #include "core/ecs/entities/ui/ui.hpp"
 #include "core/ecs/entities/ui/ui_button/ui_button.hpp"
+#include "core/ecs/entities/ui/ui_canvas/ui_canvas.hpp"
 #include "core/ecs/entities/ui/ui_foldable_tree_item/ui_foldable_tree_item.hpp"
 #include "core/ecs/entities/ui/ui_image/ui_image.hpp"
 #include "core/engine.hpp"
@@ -124,6 +125,7 @@ namespace atmo::editor
         Commands m_commands;
         std::unique_ptr<IPlatformMenuBar> m_menu_bar;
         std::vector<std::shared_ptr<Editor>> m_editors;
+        std::shared_ptr<core::ecs::entities::UICanvas> m_ui_canvas;
         std::vector<std::shared_ptr<core::ecs::entities::UI>> m_editor_containers;
         std::vector<std::shared_ptr<core::ecs::entities::UI>> m_editor_tool_containers;
         std::shared_ptr<core::ecs::entities::UI> m_editor_container;

@@ -97,6 +97,21 @@ namespace atmo::meta
         return FieldDescriptor<Owner, MemberPtr>{ .name = name };
     }
 
+    /**
+     * @brief Display names of an enum's values, in value order starting at 0, for the editor's "enum" widget.
+     *
+     * Specialize it next to the enum: `template <> struct atmo::meta::EnumNames<MyEnum> { static constexpr std::array names{ "A", "B" }; };`
+     * An enum without it still gets an "enum" widget, which then shows the numbers.
+     */
+    template <typename E> struct EnumNames;
+
+    template <typename E>
+    concept HasEnumNames = std::is_enum_v<E> && requires { EnumNames<E>::names; };
+
+    /**
+     * @brief The widget a field of type T gets when its descriptor names none. Integer types get "int", enums "enum"
+     * and types with a ComponentMeta "struct" (see make_field_info); specialize it to give a type its own widget.
+     */
     template <typename T> struct DefaultWidget {
         static constexpr const char *value = nullptr;
     };

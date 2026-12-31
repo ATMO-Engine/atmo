@@ -58,10 +58,9 @@ namespace
 
     void openAddShapePopup(Entity widget_root, void *value, const atmo::meta::FieldInfo &field)
     {
-        auto window = atmo::core::ecs::entities::UI(widget_root.getHandle()).getWindow();
-        if (!window || window->getChildren().empty())
+        auto popup_parent = atmo::core::ecs::entities::UI(widget_root.getHandle()).getCanvas();
+        if (!popup_parent.isAlive())
             return;
-        auto popup_parent = window->getChildren()[0];
 
         auto popup = atmo::core::ecs::EntityRegistry::Create<atmo::core::ecs::entities::UIPopup>("Entity::UI::UIRect::UIPopup");
 
@@ -88,6 +87,7 @@ namespace
         auto title = atmo::core::ecs::EntityRegistry::Create<atmo::core::ecs::entities::UILabel>("Entity::UI::UILabel");
         title->setText("atmo.add_shape");
         title->setFontSize(16);
+        title->getComponentMutable<atmo::core::components::UI>().modulate = atmo::core::types::Color::WHITE;
         title->getComponentMutable<atmo::core::components::Layout>().width.type = atmo::core::components::Layout::SizingAxis::SizingAxisType::GROW;
         title->setParent(*top_bar);
 
@@ -187,6 +187,7 @@ namespace
             auto type_label = atmo::core::ecs::EntityRegistry::Create<atmo::core::ecs::entities::UILabel>("Entity::UI::UILabel");
             type_label->setFontSize(12);
             type_label->setText(type_name);
+            type_label->getComponentMutable<atmo::core::components::UI>().modulate = atmo::core::types::Color::WHITE;
             type_label->getComponentMutable<atmo::core::components::Layout>().width.type = atmo::core::components::Layout::SizingAxis::SizingAxisType::GROW;
             type_label->setParent(*row_header);
 

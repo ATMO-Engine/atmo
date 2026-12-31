@@ -46,6 +46,22 @@ namespace atmo::core::ecs::entities
         {
             return entity.getComponent<components::UI>().element_id;
         }
+
+        /// The child of `parent` at `index`, or an entity that is not alive when the user deleted that part.
+        /// The parts are found by position, not by name: the user can rename them.
+        Entity PartAt(const Entity &parent, std::size_t index)
+        {
+            if (!parent.isAlive())
+                return Entity();
+            const auto children = parent.getChildren();
+            return index < children.size() ? children[index] : Entity();
+        }
+
+        /// The part has the component: it exists, and was not replaced by something else.
+        template <typename Component> bool IsPart(const Entity &part)
+        {
+            return part.isAlive() && part.hasComponent<Component>();
+        }
     } // namespace
 
     void UIFoldableTreeGuides::render(server::rendering::CanvasCommandWriter &writer, const server::rendering::Rect2 &rect, float raster_scale)
@@ -160,29 +176,32 @@ namespace atmo::core::ecs::entities
         child_container->setParent(*this);
     }
 
+    // Children: [0] the row, [1] the child container. Row children: [0] the chevron (its icon is its first child),
+    // [1] the title button, [2] the trailing area. A part the user deleted gives an entity that is not alive.
+
     UI UIFoldableTreeItem::getRow() const
     {
-        return UI(getChild(RowName));
+        return UI(PartAt(*this, 0).getHandle());
     }
 
     UIButton UIFoldableTreeItem::getOpenButton() const
     {
-        return UIButton(getRow().getChild(ChevronName));
+        return UIButton(PartAt(getRow(), 0).getHandle());
     }
 
     UIButton UIFoldableTreeItem::getTitleButton() const
     {
-        return UIButton(getRow().getChild(TitleButtonName));
+        return UIButton(PartAt(getRow(), 1).getHandle());
     }
 
     UI UIFoldableTreeItem::getTrailing() const
     {
-        return UI(getRow().getChild(TrailingName));
+        return UI(PartAt(getRow(), 2).getHandle());
     }
 
     UI UIFoldableTreeItem::getChildContainer() const
     {
-        return UI(getChild(ChildContainerName));
+        return UI(PartAt(*this, 1).getHandle());
     }
 
     bool UIFoldableTreeItem::isOpen() const
@@ -197,7 +216,10 @@ namespace atmo::core::ecs::entities
 
     bool UIFoldableTreeItem::hasChildItems() const
     {
-        const auto children = getChildContainer().getChildren();
+        const UI container = getChildContainer();
+        if (!container.isAlive())
+            return false;
+        const auto children = container.getChildren();
         return std::ranges::any_of(children, [](const Entity &child) { return child.hasComponent<components::UI>(); });
     }
 
@@ -213,14 +235,19 @@ namespace atmo::core::ecs::entities
         const bool has_children = hasChildItems();
         const bool show_children = tree.open && has_children;
 
-        container.getComponentMutable<components::UI>().visible = show_children;
-        container.getComponentMutable<components::Layout>().padding.left = static_cast<std::uint16_t>(std::max(tree.indent, 0.0f));
+        if (IsPart<components::Layout>(container)) {
+            container.getComponentMutable<components::UI>().visible = show_children;
+            container.getComponentMutable<components::Layout>().padding.left = static_cast<std::uint16_t>(std::max(tree.indent, 0.0f));
+        }
 
-        UIImage chevron_icon(getOpenButton().getChild(ChevronIconName));
-        chevron_icon.getComponentMutable<components::UI>().visible = has_children;
-        chevron_icon.getComponentMutable<components::UIImage>().rotation = tree.open ? 90.0f : 0.0f;
+        const Entity chevron_icon = PartAt(getOpenButton(), 0);
+        if (IsPart<components::UIImage>(chevron_icon)) {
+            UIImage icon(chevron_icon.getHandle());
+            icon.getComponentMutable<components::UI>().visible = has_children;
+            icon.getComponentMutable<components::UIImage>().rotation = tree.open ? 90.0f : 0.0f;
+        }
 
-        if (!tree.guides)
+        if (!tree.guides || !container.isAlive())
             return;
 
         UIFoldableTreeGuides &guides = *tree.guides;
@@ -239,8 +266,12 @@ namespace atmo::core::ecs::entities
             UIFoldableTreeGuides::Anchor anchor;
             if (child.hasComponent<components::UIFoldableTreeItem>()) {
                 UIFoldableTreeItem item(child);
-                anchor.row = ElementIdOf(item.getRow());
-                anchor.stub_target = item.hasChildItems() ? anchor.row : ElementIdOf(item.getTitleButton());
+                const UI item_row = item.getRow();
+                if (!IsPart<components::UI>(item_row))
+                    continue;
+                const UIButton item_title = item.getTitleButton();
+                anchor.row = ElementIdOf(item_row);
+                anchor.stub_target = item.hasChildItems() || !IsPart<components::UI>(item_title) ? anchor.row : ElementIdOf(item_title);
                 anchor.stub_offset = -StubGap;
             } else {
                 anchor.row = ElementIdOf(child);
