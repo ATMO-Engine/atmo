@@ -33,10 +33,10 @@ entity is drawn only if its first ancestor that is not UI is a canvas: a UI enti
 When you add a UI entity in the scene editor to an entity that is neither UI nor a canvas, the editor creates a canvas
 there and puts the new entity in it.
 
-| Field          | Default | Description                                                                                                  |
-| -------------- | ------- | ------------------------------------------------------------------------------------------------------------ |
-| `layer`        | 1       | Draw order: a higher layer is drawn over a lower one, and gets the mouse first. Below 0, under the world.    |
-| `visible`      | Yes     | Hides the canvas and all its UI.                                                                             |
+| Field          | Default | Description                                                                                                |
+| -------------- | ------- | ---------------------------------------------------------------------------------------------------------- |
+| `layer`        | 1       | Draw order: a higher layer is drawn over a lower one, and gets the mouse first. Below 0, under the world.  |
+| `visible`      | Yes     | Hides the canvas and all its UI.                                                                           |
 | `match_window` | No      | Lays out at the size of the window, instead of the size set in the [[project-settings\|project settings]]. |
 
 The canvas is laid out at the window size of the project settings, then scaled to the window with the same
@@ -73,11 +73,11 @@ created. These are ordinary entities: they show in the scene tree, and you edit,
 entity. They are saved with the scene. To change the color of a slider's handle, select the handle and change its
 `UIRect`.
 
-| Widget               | Its children, in order                                                                    |
-| -------------------- | ----------------------------------------------------------------------------------------- |
-| `UICheckBox`         | The box (`UIImage`), which holds the tick (`UIImage`, shown while the box is checked)      |
-| `UISlider`           | The handle (`UIRect`)                                                                     |
-| `UiDropdownMenu`     | The label (`UILabel`), then the menu that opens (`UIRect`): put the items in the menu     |
+| Widget               | Its children, in order                                                                              |
+| -------------------- | --------------------------------------------------------------------------------------------------- |
+| `UICheckBox`         | The box (`UIImage`), which holds the tick (`UIImage`, shown while the box is checked)               |
+| `UISlider`           | The handle (`UIRect`)                                                                               |
+| `UiDropdownMenu`     | The label (`UILabel`), then the menu that opens (`UIRect`): put the items in the menu               |
 | `UIFoldableTreeItem` | The row (the chevron button, the title button, then the trailing area), then the children container |
 
 A widget finds its parts by their place among its children, not by their name. Keep them first, in this order: an
@@ -95,9 +95,9 @@ on `Dropdown`, `open` on `FoldableTreeItem`.
 
 Every UI entity has this component:
 
-| Field      | Default | Description                                |
-| ---------- | ------- | ------------------------------------------ |
-| `visible`  | Yes     | Hides the entity and its children.         |
+| Field      | Default | Description                                                         |
+| ---------- | ------- | ------------------------------------------------------------------- |
+| `visible`  | Yes     | Hides the entity and its children.                                  |
 | `modulate` | White   | Tint. For a label, the color of the text: a new label starts black. |
 
 ## Layout {#layout}

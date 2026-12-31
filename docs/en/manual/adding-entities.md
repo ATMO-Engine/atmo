@@ -168,17 +168,17 @@ section of the [[ProjectSettings|project settings]].
 
 These field types have a widget in the inspector:
 
-| Type                                                | Widget                                      |
-| --------------------------------------------------- | ------------------------------------------- |
-| `float`, `bool`, `std::string`                      | `float`, `bool`, `string`                   |
-| Any integer type (`int`, `std::uint16_t`, ...)      | `int`, clamped to the range of the type     |
+| Type                                                | Widget                                           |
+| --------------------------------------------------- | ------------------------------------------------ |
+| `float`, `bool`, `std::string`                      | `float`, `bool`, `string`                        |
+| Any integer type (`int`, `std::uint16_t`, ...)      | `int`, clamped to the range of the type          |
 | An enum                                             | `enum`: a button, a click selects the next value |
-| A structure with a [[ComponentMeta]]                | `struct`: its own fields, indented          |
-| [[Vector2]], [[Vector2i]], [[Vector3]], [[Vector4]] | `vector2`, `vector2i`, `vector3`, `vector4` |
-| [[types::Color]]                                    | `color_picker`                              |
-| `std::vector` of a type with a widget               | `vector`                                    |
-| [[Layout]] `width` and `height`                     | `sizing_axis`: the sizing type, then its size |
-| `std::variant<int, float>`                          | `int_or_float`                              |
+| A structure with a [[ComponentMeta]]                | `struct`: its own fields, indented               |
+| [[Vector2]], [[Vector2i]], [[Vector3]], [[Vector4]] | `vector2`, `vector2i`, `vector3`, `vector4`      |
+| [[types::Color]]                                    | `color_picker`                                   |
+| `std::vector` of a type with a widget               | `vector`                                         |
+| [[Layout]] `width` and `height`                     | `sizing_axis`: the sizing type, then its size    |
+| `std::variant<int, float>`                          | `int_or_float`                                   |
 
 An enum shows the names given by an [[EnumNames]] specialization next to it, and the numbers without one:
 
