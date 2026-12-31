@@ -58,6 +58,13 @@ namespace atmo::server::rendering
             return std::format("{}.{}.{}", VK_API_VERSION_MAJOR(version), VK_API_VERSION_MINOR(version), VK_API_VERSION_PATCH(version));
         }
 
+        std::string UuidString(const std::uint8_t (&uuid)[VK_UUID_SIZE])
+        {
+            std::string text;
+            for (std::uint8_t byte : uuid) text += std::format("{:02x}", byte);
+            return text;
+        }
+
         VkDeviceSize AlignUp(VkDeviceSize value, VkDeviceSize alignment)
         {
             return (value + alignment - 1) & ~(alignment - 1);
@@ -553,15 +560,12 @@ namespace atmo::server::rendering
             if (in.is_open())
                 data.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 
-            VkPipelineCacheHeaderVersionOne header{};
-            if (data.size() >= sizeof(header))
-                std::memcpy(&header, data.data(), sizeof(header));
-            const bool compatible = data.size() >= sizeof(header) && header.headerSize >= sizeof(header) &&
-                header.headerVersion == VK_PIPELINE_CACHE_HEADER_VERSION_ONE && header.vendorID == m_properties.vendorID &&
-                header.deviceID == m_properties.deviceID && std::memcmp(header.pipelineCacheUUID, m_properties.pipelineCacheUUID, VK_UUID_SIZE) == 0;
-            if (!data.empty() && !compatible) {
-                spdlog::info("Discarding the Vulkan pipeline cache {}: it was written by another device or driver", m_pipeline_cache_path.string());
-                data.clear();
+            if (!data.empty()) {
+                const std::string mismatch = pipelineCacheMismatch(data);
+                if (!mismatch.empty()) {
+                    spdlog::info("Discarding the Vulkan pipeline cache {}: {}", m_pipeline_cache_path.string(), mismatch);
+                    data.clear();
+                }
             }
         }
 
@@ -604,6 +608,28 @@ namespace atmo::server::rendering
     bool VulkanPlatform::pipelineCacheLoaded() const noexcept
     {
         return m_pipeline_cache_loaded;
+    }
+
+    std::string VulkanPlatform::pipelineCacheMismatch(const std::vector<char> &data) const
+    {
+        VkPipelineCacheHeaderVersionOne header{};
+        if (data.size() < sizeof(header))
+            return std::format("it holds {} bytes, less than a pipeline cache header", data.size());
+        std::memcpy(&header, data.data(), sizeof(header));
+
+        if (header.headerSize < sizeof(header) || header.headerVersion != VK_PIPELINE_CACHE_HEADER_VERSION_ONE)
+            return std::format(
+                "its header is not a version one header (size {}, version {})", header.headerSize, static_cast<std::uint32_t>(header.headerVersion));
+        if (header.vendorID != m_properties.vendorID)
+            return std::format("it was written for vendor {:#x}, the device is vendor {:#x}", header.vendorID, m_properties.vendorID);
+        if (header.deviceID != m_properties.deviceID)
+            return std::format("it was written for device {:#x}, the device is {:#x}", header.deviceID, m_properties.deviceID);
+        if (std::memcmp(header.pipelineCacheUUID, m_properties.pipelineCacheUUID, VK_UUID_SIZE) != 0)
+            return std::format(
+                "it was written with the cache UUID {}, the driver now reports {}",
+                UuidString(header.pipelineCacheUUID),
+                UuidString(m_properties.pipelineCacheUUID));
+        return {};
     }
 
     void VulkanPlatform::shutdown()

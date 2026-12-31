@@ -82,6 +82,11 @@ namespace atmo::server::rendering
         [[nodiscard]] std::uint32_t validationWarningCount() const noexcept;
         [[nodiscard]] const std::filesystem::path &pipelineCachePath() const noexcept;
         [[nodiscard]] bool pipelineCacheLoaded() const noexcept;
+        /**
+         * @brief Why the pipeline cache @p data cannot be loaded on this device: too short for a header, not a version one
+         *        header, or written for another vendor, device or cache UUID. Empty when the header matches the device.
+         */
+        [[nodiscard]] std::string pipelineCacheMismatch(const std::vector<char> &data) const;
 
     private:
         friend class vulkan::VulkanCommandList;
