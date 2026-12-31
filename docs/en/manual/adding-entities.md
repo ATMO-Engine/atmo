@@ -177,7 +177,7 @@ These field types have a widget in the inspector:
 | [[Vector2]], [[Vector2i]], [[Vector3]], [[Vector4]] | `vector2`, `vector2i`, `vector3`, `vector4`      |
 | [[types::Color]]                                    | `color_picker`                                   |
 | `std::vector` of a type with a widget               | `vector`                                         |
-| [[Layout]] `width` and `height`                     | `sizing_axis`: the sizing type, then its size    |
+| [[ui#layout\|Layout]] `width` and `height`          | `sizing_axis`: the sizing type, then its size    |
 | `std::variant<int, float>`                          | `int_or_float`                                   |
 
 An enum shows the names given by an [[EnumNames]] specialization next to it, and the numbers without one:
