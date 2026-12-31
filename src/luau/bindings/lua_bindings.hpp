@@ -231,6 +231,15 @@ namespace atmo
             }
         };
 
+        /// @brief Always false, so that a static_assert using it only fails when its template is instantiated.
+        template <typename> inline constexpr bool dependent_false_v = false;
+
+        /**
+         * @brief
+         * Primary template, used for types that have no LuaBindings specialization. Every bound type specializes it
+         * (see src/luau/bindings/entity/ and src/luau/bindings/component/), so registering a type that does not, with
+         * ATMO_REGISTER_LUA_ENTITY_BINDING or ATMO_REGISTER_LUA_COMPONENT_BINDING, fails to compile.
+         */
         template <typename T> class LuaBindings : public LuaBindingsBase<LuaBindings<T>, T>
         {
         public:
@@ -239,10 +248,9 @@ namespace atmo
              * Register C++ bindings
              * @param state The VM in which you want to register the bindings
              */
-            static void RegisterType(lua_State *state)
+            static void RegisterType(lua_State * /*state*/)
             {
-                // TODO: spdlog generate crash here
-                return;
+                static_assert(dependent_false_v<T>, "No LuaBindings specialization for this type: specialize LuaBindings<T> before registering it");
             }
 
             static Property m_properties[];
