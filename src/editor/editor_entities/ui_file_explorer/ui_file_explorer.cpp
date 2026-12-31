@@ -370,7 +370,7 @@ namespace atmo::core::ecs::entities
 
             open_paths.push_back(dir.path());
 
-            UIRect container = dir.getChildContainer();
+            UI container = dir.getChildContainer();
             for (auto &child : container.getChildren()) {
                 if (!child.hasComponent<components::UIFileExplorerNode>())
                     continue;
@@ -445,8 +445,7 @@ namespace atmo::core::ecs::entities
 
         bool should_be_open = std::find(open_paths.begin(), open_paths.end(), dir.path.string()) != open_paths.end();
         if (should_be_open) {
-            auto &treeComp = node->getComponentMutable<core::components::UIFoldableTreeItem>();
-            treeComp.open = true;
+            node->setOpen(true);
         }
 
         for (const auto &child : dir.child) {

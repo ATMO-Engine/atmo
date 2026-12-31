@@ -10,7 +10,10 @@
 
 namespace atmo::core::ecs::entities
 {
-    void UI::RegisterSystems(flecs::world *world) {}
+    void UI::RegisterSystems(flecs::world *world)
+    {
+        world->component<components::UICustomRenderable>();
+    }
 
     void UI::initialize()
     {
@@ -70,6 +73,9 @@ namespace atmo::core::ecs::entities
 
             d.floating.zIndex = layout.z_index;
         }
+
+        if (const auto *custom = p_handle.try_get<components::UICustomRenderable>(); custom && custom->renderable)
+            d.custom.customData = custom->renderable.get();
 
         return d;
     }
@@ -134,6 +140,25 @@ namespace atmo::core::ecs::entities
                 sizing.type = CLAY__SIZING_TYPE_PERCENT;
                 break;
         }
+    }
+
+    bool UI::isPointerOver() const
+    {
+        // The element ids and the pointer state are those of the Clay context of the canvas that draws this entity.
+        const Entity canvas = getCanvas();
+        if (!canvas.isAlive() || !hasComponent<components::UI>())
+            return false;
+
+        Clay_Context *context = canvas.getComponent<components::UICanvas>().clay_context;
+        if (!context)
+            return false;
+
+        Clay_Context *previous = Clay_GetCurrentContext();
+        Clay_SetCurrentContext(context);
+        const bool over = Clay_PointerOver(getComponent<components::UI>().element_id);
+        if (previous)
+            Clay_SetCurrentContext(previous);
+        return over;
     }
 
     std::shared_ptr<entities::Window> UI::getWindow() const

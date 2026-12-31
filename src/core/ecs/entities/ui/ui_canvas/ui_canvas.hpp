@@ -4,6 +4,7 @@
 #include "core/ecs/entities/entity.hpp"
 #include "core/ecs/entity_registry.hpp"
 #include "core/types.hpp"
+#include "impl/clay_scroller.hpp"
 #include "meta/meta.hpp"
 #include "server/rendering/rid.hpp"
 
@@ -16,6 +17,8 @@ namespace atmo::core::components
 
         Clay_Context *clay_context = nullptr;
         Clay_Arena clay_arena{};
+        /// Smooth wheel scrolling of this canvas's scroll containers (Clay keeps their offsets per context).
+        impl::ClayScroller scroller;
         server::rendering::CanvasRid rd_canvas;
         server::rendering::CanvasItemRid item;
         server::rendering::ViewportRid attached_viewport;
@@ -61,8 +64,5 @@ namespace atmo::core::ecs::entities
          *        instead of InputManager::GetMousePosition(), which is in window space.
          */
         static types::Vector2 PointerPosition();
-
-        // TODO: remove once Clay is replaced with an in-house UI system.
-        void primeScrollContainers();
     };
 } // namespace atmo::core::ecs::entities

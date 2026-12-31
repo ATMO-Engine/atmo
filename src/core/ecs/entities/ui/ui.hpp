@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <string>
 
 #include "clay.h"
@@ -17,6 +18,10 @@ namespace atmo::core::components
         bool visible{ true };
         types::Color modulate{ types::Color::WHITE };
         Clay_ElementId element_id{};
+    };
+
+    struct UICustomRenderable {
+        std::shared_ptr<ClayCustomRenderable> renderable;
     };
 } // namespace atmo::core::components
 
@@ -59,6 +64,8 @@ namespace atmo::core::ecs::entities
          * @return The canvas, or an invalid entity when this entity is not drawn.
          */
         Entity getCanvas() const;
+
+        bool isPointerOver() const;
 
     protected:
         virtual Clay_ElementDeclaration buildDecl();

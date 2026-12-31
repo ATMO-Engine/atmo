@@ -5,6 +5,7 @@
 #include <string_view>
 #include <vector>
 
+#include "SDL3/SDL_keyboard.h"
 #include "SDL3/SDL_stdinc.h"
 #include "core/ecs/entities/2d/camera_2d/camera_2d.hpp"
 #include "core/ecs/entities/2d/camera_2d/canvas_view.hpp"
@@ -173,11 +174,14 @@ namespace atmo::core::ecs::entities
                 pointer_captured = true;
             s_pointer = pointer;
 
-            if (owns_pointer) {
-                const auto scroll = InputManager::GetScrollDelta("ui_scroll");
-                if (scroll.first.x != 0 || scroll.first.y != 0)
-                    Clay_UpdateScrollContainers(true, { scroll.first.x, scroll.first.y }, scroll.second);
-            }
+            // The scroller moves the containers every frame, to finish a smooth scroll; only the canvas under the pointer
+            // gets the wheel, and takes it from the other users of "ui_scroll" when a container scrolled.
+            types::Vector2 wheel{ 0.0f, 0.0f };
+            if (owns_pointer)
+                wheel = InputManager::GetScrollDelta("ui_scroll").first;
+            const bool shift = (SDL_GetModState() & SDL_KMOD_SHIFT) != 0;
+            if (canvas.scroller.update({ wheel.x, wheel.y }, shift, handle.world().get_info()->delta_time_raw))
+                InputManager::ConsumeScroll("ui_scroll");
 
             Clay_BeginLayout();
             for (auto &child : UICanvas(handle).getChildren()) {
@@ -235,19 +239,6 @@ namespace atmo::core::ecs::entities
     types::Vector2 UICanvas::PointerPosition()
     {
         return s_pointer;
-    }
-
-    void UICanvas::primeScrollContainers()
-    {
-        Clay_Context *context = getComponent<components::UICanvas>().clay_context;
-        if (!context)
-            return;
-
-        Clay_Context *previous = Clay_GetCurrentContext();
-        Clay_SetCurrentContext(context);
-        Clay_UpdateScrollContainers(true, { 0.0f, 0.0001f }, 0.0f);
-        if (previous)
-            Clay_SetCurrentContext(previous);
     }
 } // namespace atmo::core::ecs::entities
 
