@@ -201,6 +201,7 @@ namespace atmo::core::ecs::entities
         bool isInsideTextureRect(atmo::core::types::Vector2 screenPos, const components::UIDrawingCanvas &comp) const;
 
         void handleZoom(const atmo::core::types::Vector2 &mousePosInScreen);
+        void zoomAt(float newZoom, const atmo::core::types::Vector2 &mousePosInScreen);
         void handlePan(const atmo::core::types::Vector2 &mousePosInScreen);
         void handleDrawing(const atmo::core::types::Vector2 &mousePosInScreen, const atmo::core::types::Vector2 &mousePosInCanvas);
         void flushPixelsToTexture();

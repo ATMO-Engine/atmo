@@ -25,7 +25,7 @@ namespace atmo::core::ecs::entities
         UIFoldableTreeItem::initialize();
         setComponent<components::UIFileExplorerNode>({});
 
-        getComponentMutable<core::components::UIFoldableTreeItem>().open = false;
+        setOpen(false);
 
         auto title_button = getTitleButton();
         title_button.getComponentMutable<components::UIRect>().corner_radius = { 4, 4, 4, 4 };
@@ -42,12 +42,11 @@ namespace atmo::core::ecs::entities
                 return;
 
             UIFileExplorerDirNode dirNode(core::ecs::EntityRegistry::GetEntityFromId(handle));
-            auto &foldComp = dirNode.getComponentMutable<core::components::UIFoldableTreeItem>();
-            foldComp.open = !foldComp.open;
+            dirNode.setOpen(!dirNode.isOpen());
             dirNode.select();
         });
 
-        getOpenButton().getSignal<bool>("Toggle").connect([handle](bool) {
+        getOpenButton().getSignal<>("Released").connect([handle]() {
             if (!handle.is_alive())
                 return;
 
@@ -67,11 +66,6 @@ namespace atmo::core::ecs::entities
         if (dirname.empty())
             dirname = path.string();
         UILabel(node.label).setText(dirname);
-    }
-
-    bool UIFileExplorerDirNode::isOpen() const
-    {
-        return getComponent<core::components::UIFoldableTreeItem>().open;
     }
 
     const std::string &UIFileExplorerDirNode::path() const
