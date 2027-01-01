@@ -158,31 +158,39 @@ namespace atmo::core::ecs::entities
         child_container->setComponent<components::UICustomRenderable>({ .renderable = guides });
         child_container->rename(std::string(ChildContainerName));
         child_container->setParent(*this);
+
+        auto &tree = getComponentMutable<components::UIFoldableTreeItem>();
+        tree.row = row->getHandle();
+        tree.chevron = chevron->getHandle();
+        tree.chevron_icon = chevron_icon->getHandle();
+        tree.title_button = title_button->getHandle();
+        tree.trailing = trailing->getHandle();
+        tree.child_container = child_container->getHandle();
     }
 
     UI UIFoldableTreeItem::getRow() const
     {
-        return UI(getChild(RowName));
+        return UI(getComponent<components::UIFoldableTreeItem>().row);
     }
 
     UIButton UIFoldableTreeItem::getOpenButton() const
     {
-        return UIButton(getRow().getChild(ChevronName));
+        return UIButton(getComponent<components::UIFoldableTreeItem>().chevron);
     }
 
     UIButton UIFoldableTreeItem::getTitleButton() const
     {
-        return UIButton(getRow().getChild(TitleButtonName));
+        return UIButton(getComponent<components::UIFoldableTreeItem>().title_button);
     }
 
     UI UIFoldableTreeItem::getTrailing() const
     {
-        return UI(getRow().getChild(TrailingName));
+        return UI(getComponent<components::UIFoldableTreeItem>().trailing);
     }
 
     UI UIFoldableTreeItem::getChildContainer() const
     {
-        return UI(getChild(ChildContainerName));
+        return UI(getComponent<components::UIFoldableTreeItem>().child_container);
     }
 
     bool UIFoldableTreeItem::isOpen() const
@@ -216,7 +224,7 @@ namespace atmo::core::ecs::entities
         container.getComponentMutable<components::UI>().visible = show_children;
         container.getComponentMutable<components::Layout>().padding.left = static_cast<std::uint16_t>(std::max(tree.indent, 0.0f));
 
-        UIImage chevron_icon(getOpenButton().getChild(ChevronIconName));
+        UIImage chevron_icon(tree.chevron_icon);
         chevron_icon.getComponentMutable<components::UI>().visible = has_children;
         chevron_icon.getComponentMutable<components::UIImage>().rotation = tree.open ? 90.0f : 0.0f;
 

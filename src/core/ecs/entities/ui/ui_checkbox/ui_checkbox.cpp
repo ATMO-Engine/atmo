@@ -44,6 +44,10 @@ namespace atmo::core::ecs::entities
         checkBox_icon_Layoutcomp.height.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
         checkBox_icon->setParent(*checkBox_border);
 
+        auto &checkBox_comp = getComponentMutable<components::UICheckBox>();
+        checkBox_comp.border = checkBox_border->getHandle();
+        checkBox_comp.check_icon = checkBox_icon->getHandle();
+
         auto handle = p_handle;
         getSignal<bool>("Toggle").connect([handle](bool new_state) {
             if (!handle.is_alive()) {
@@ -56,16 +60,18 @@ namespace atmo::core::ecs::entities
     void UICheckBox::setChecked(bool checked)
     {
         getComponentMutable<core::components::UIButton>().is_pressed = checked;
-        if (!getComponent<core::components::UICheckBox>().default_texture)
+        const auto &comp = getComponent<core::components::UICheckBox>();
+        if (!comp.default_texture)
             return;
 
-        getChildren()[0].getChildren()[0].getComponentMutable<core::components::UI>().visible = checked;
+        UIImage(comp.check_icon).getComponentMutable<core::components::UI>().visible = checked;
     }
 
     void UICheckBox::removeTexture()
     {
-        getComponentMutable<core::components::UICheckBox>().default_texture = false;
-        getChildren()[0].getComponentMutable<core::components::UI>().visible = false;
+        auto &comp = getComponentMutable<core::components::UICheckBox>();
+        comp.default_texture = false;
+        UIImage(comp.border).getComponentMutable<core::components::UI>().visible = false;
     }
 
     Clay_ElementDeclaration UICheckBox::buildDecl()

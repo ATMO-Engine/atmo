@@ -1,6 +1,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <memory>
+#include <string>
 #include <variant>
 #include <vector>
 
@@ -215,4 +216,26 @@ TEST_CASE("A folded tree item hides its children and its guides", "[ui][tree]")
     const auto unguided = tree.frame(*root);
     CHECK(root->getChildContainer().getComponent<components::UI>().visible);
     CHECK(WithColor(unguided, components::UIFoldableTreeItem{}.guide_color).empty());
+}
+
+TEST_CASE("A foldable tree item finds its parts whatever they are named", "[ui][tree]")
+{
+    TreeWorld tree;
+    auto root = tree.makeItem();
+    auto leaf = tree.makeLeaf();
+    leaf->setParent(root->getChildContainer());
+
+    const auto row = root->getRow();
+    const auto container = root->getChildContainer();
+    for (auto &part : root->getChildren(true)) part.rename("Renamed " + std::to_string(part.getID()));
+
+    CHECK(root->getRow() == row);
+    CHECK(root->getChildContainer() == container);
+    CHECK(root->getOpenButton().getParent() == row);
+    CHECK(root->getTitleButton().getParent() == row);
+    CHECK(root->getTrailing().getParent() == row);
+
+    const auto rects = tree.frame(*root);
+    CHECK(ChevronVisible(*root));
+    CHECK(WithColor(rects, components::UIFoldableTreeItem{}.guide_color).size() == 2);
 }

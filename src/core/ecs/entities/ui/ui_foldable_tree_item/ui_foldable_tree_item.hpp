@@ -1,5 +1,6 @@
 #pragma once
 
+#include <flecs.h>
 #include <memory>
 #include <vector>
 
@@ -38,6 +39,13 @@ namespace atmo::core::components
         types::Color guide_color{ 0.0f, 0.0f, 0.0f, 0.25f };
 
         std::shared_ptr<ecs::entities::UIFoldableTreeGuides> guides;
+
+        flecs::entity row;
+        flecs::entity chevron;
+        flecs::entity chevron_icon;
+        flecs::entity title_button;
+        flecs::entity trailing;
+        flecs::entity child_container;
     };
 } // namespace atmo::core::components
 

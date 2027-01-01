@@ -1,12 +1,26 @@
 #pragma once
 
+#include <flecs.h>
+#include <string>
+#include <string_view>
+
 #include "core/ecs/entities/ui/ui_rect/ui_rect.hpp"
 #include "core/types.hpp"
 
 namespace atmo::core::components
 {
     struct UIColorPicker {
+        struct Row {
+            flecs::entity slider;
+            flecs::entity number_input;
+        };
+
         core::types::Color current_color = core::types::Color::WHITE;
+
+        Row red;
+        Row green;
+        Row blue;
+        Row alpha;
     };
 } // namespace atmo::core::components
 
@@ -44,7 +58,7 @@ namespace atmo::core::ecs::entities
         void draw(float delta_time) override;
 
     private:
-        void setupRow(const std::string &label, const std::string &rowName);
-        void syncRow(std::string_view rowName, float value);
+        components::UIColorPicker::Row setupRow(const std::string &label, const std::string &rowName);
+        void syncRow(const components::UIColorPicker::Row &row, float value);
     };
 } // namespace atmo::core::ecs::entities

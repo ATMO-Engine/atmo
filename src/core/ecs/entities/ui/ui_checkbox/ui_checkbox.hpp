@@ -1,5 +1,6 @@
 #pragma once
 
+#include <flecs.h>
 #include <string>
 #include "core/ecs/entities/ui/ui_button/ui_button.hpp"
 #include "core/ecs/entities/ui/ui_rect/ui_rect.hpp"
@@ -8,6 +9,9 @@ namespace atmo::core::components
 {
     struct UICheckBox {
         bool default_texture = true;
+
+        flecs::entity border;
+        flecs::entity check_icon;
     };
 } // namespace atmo::core::components
 
