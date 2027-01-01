@@ -1,5 +1,6 @@
 #pragma once
 
+#include <flecs.h>
 #include <optional>
 #include <unordered_map>
 
@@ -25,6 +26,9 @@ namespace atmo::core::components
 
         types::Vector2 aim_sample = { 0.0f, 0.0f };
         std::optional<float> aim_idle_time;
+
+        flecs::entity label;
+        flecs::entity content;
     };
 } // namespace atmo::core::components
 

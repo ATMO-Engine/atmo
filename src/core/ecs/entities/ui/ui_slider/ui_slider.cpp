@@ -49,6 +49,7 @@ namespace atmo::core::ecs::entities
 
         indicator->rename("Slider indicator");
         indicator->setParent(*this);
+        getComponentMutable<components::UISlider>().indicator = indicator->getHandle();
     }
 
     void UISlider::setType(components::UISlider::SliderType type, float min, float max)
@@ -91,6 +92,11 @@ namespace atmo::core::ecs::entities
     float UISlider::getValue() const
     {
         return std::visit([](auto v) { return static_cast<float>(v); }, getComponent<components::UISlider>().value);
+    }
+
+    UIRect UISlider::getIndicator() const
+    {
+        return UIRect(getComponent<components::UISlider>().indicator);
     }
 
     Clay_ElementDeclaration UISlider::buildDecl()

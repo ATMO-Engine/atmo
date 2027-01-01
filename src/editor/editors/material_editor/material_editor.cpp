@@ -389,7 +389,7 @@ namespace atmo::editor
             auto &slider_layout = slider->getComponentMutable<core::components::Layout>();
             slider_layout.height.type = SizingType::FIXED;
             slider_layout.height.size = core::components::Layout::SizingAxis::MinMax{ 14.0f, 14.0f };
-            slider->getChild("Slider indicator").getComponentMutable<core::components::UIRect>().color = accent_color;
+            slider->getIndicator().getComponentMutable<core::components::UIRect>().color = accent_color;
             slider->setParent(*line);
 
             auto input = core::ecs::EntityRegistry::Create<core::ecs::entities::UINumberInput>("Entity::UI::UIInput::UINumberInput");

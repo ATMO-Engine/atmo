@@ -12,6 +12,7 @@ namespace atmo::core::components
         bool is_directory = false;
 
         flecs::entity label;
+        flecs::entity body;
     };
 } // namespace atmo::core::components
 

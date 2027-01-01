@@ -75,18 +75,22 @@ namespace atmo::core::ecs::entities
         content_layout.z_index = 100;
         content->setParent(*this);
 
+        auto &dropdown = getComponentMutable<components::UiDropdownMenu>();
+        dropdown.label = label->getHandle();
+        dropdown.content = content->getHandle();
+
         createSignal<>("Opened");
         createSignal<>("Closed");
     }
 
     UILabel UiDropdownMenu::getLabel() const
     {
-        return UILabel(getChildren()[0]);
+        return UILabel(getComponent<components::UiDropdownMenu>().label);
     }
 
     UIRect UiDropdownMenu::getContent() const
     {
-        return UIRect(getChildren()[1]);
+        return UIRect(getComponent<components::UiDropdownMenu>().content);
     }
 
     void UiDropdownMenu::setText(const std::string &text)

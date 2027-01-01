@@ -1,5 +1,6 @@
 #pragma once
 
+#include <flecs.h>
 #include <variant>
 #include "clay.h"
 #include "core/ecs/entities/ui/ui_rect/ui_rect.hpp"
@@ -18,6 +19,8 @@ namespace atmo::core::components
         std::variant<int, float> max = 1.0f;
         bool dragging = false;
         Clay_BoundingBox bounds = {};
+
+        flecs::entity indicator;
     };
 } // namespace atmo::core::components
 
@@ -50,6 +53,7 @@ namespace atmo::core::ecs::entities
         void setType(components::UISlider::SliderType type, float min, float max);
         void setValue(float value, bool triggerSignal = true);
         float getValue() const;
+        UIRect getIndicator() const;
 
         Clay_ElementDeclaration buildDecl() override;
         void draw(float delta_time) override;

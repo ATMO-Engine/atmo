@@ -48,7 +48,8 @@ namespace atmo::editor
 
     void SceneEditor::init(atmo::core::ecs::entities::UI &container)
     {
-        flecs::entity root = container.getHandle().world().lookup("_Root");
+        const auto window = container.getWindow();
+        const flecs::entity root = window ? window->getHandle() : flecs::entity();
         core::types::Vector2 dpi_scale{ 1.0f, 1.0f };
         if (root.is_valid() && root.has<core::components::Window>())
             dpi_scale = root.get<core::components::Window>().dpi_scale;
@@ -269,7 +270,12 @@ namespace atmo::editor
         }
     }
 
-    void createLeftPanel(atmo::core::ecs::entities::UI &scene_editor_container)
+    struct LeftPanelEntities {
+        core::ecs::entities::UIButton add_node_button;
+        core::ecs::entities::UI scene_tree_container;
+    };
+
+    LeftPanelEntities createLeftPanel(atmo::core::ecs::entities::UI &scene_editor_container)
     {
         auto left_panel_container = core::ecs::EntityRegistry::Create<core::ecs::entities::UI>("Entity::UI");
         auto &left_panel_container_layout = left_panel_container->getComponentMutable<core::components::Layout>();
@@ -380,9 +386,11 @@ namespace atmo::editor
         scene_viewport_container_layout.padding = { 0, 0, 8, 8 };
         scene_viewport_container->setParent(*content_left_panel_container);
         scene_viewport_container->rename("Scene Viewport Container");
+
+        return { *add_node_button, *scene_viewport_container };
     }
 
-    void createRightPanel(atmo::core::ecs::entities::UI &scene_editor_container)
+    core::ecs::entities::UI createRightPanel(atmo::core::ecs::entities::UI &scene_editor_container)
     {
         auto right_panel_container = core::ecs::EntityRegistry::Create<core::ecs::entities::UI>("Entity::UI");
         auto &right_panel_container_layout = right_panel_container->getComponentMutable<core::components::Layout>();
@@ -461,6 +469,8 @@ namespace atmo::editor
         component_viewport_container_layout.padding = { 0, 0, 8, 8 };
         component_viewport_container->setParent(*content_right_panel_container);
         component_viewport_container->rename("Scene Component Container");
+
+        return *component_viewport_container;
     }
 
     void SceneEditor::initEditorEntity(atmo::core::ecs::entities::UI &container)
@@ -474,7 +484,7 @@ namespace atmo::editor
         scene_editor_container_layout.child_alignment.vertical = core::components::Layout::ChildAlignment::End;
         scene_editor_container->setParent(container);
 
-        createLeftPanel(*scene_editor_container);
+        LeftPanelEntities left_panel = createLeftPanel(*scene_editor_container);
 
         auto middle_panel_spacer = core::ecs::EntityRegistry::Create<core::ecs::entities::UI>("Entity::UI");
         auto &middle_panel_spacer_layout = middle_panel_spacer->getComponentMutable<core::components::Layout>();
@@ -484,32 +494,25 @@ namespace atmo::editor
         middle_panel_spacer->setParent(*scene_editor_container);
         m_viewport_area = middle_panel_spacer->getHandle();
 
-        createRightPanel(*scene_editor_container);
+        core::ecs::entities::UI component_viewport = createRightPanel(*scene_editor_container);
+        core::ecs::entities::UI scene_viewport = left_panel.scene_tree_container;
 
-        auto scene_viewport = scene_editor_container->findChildRecursive("Scene Viewport Container");
-        auto component_viewport = scene_editor_container->findChildRecursive("Scene Component Container");
-        auto add_node_button = scene_editor_container->findChildRecursive("Scene Editor Add Node Button");
+        const core::ecs::entities::Entity popup_parent = *left_panel.add_node_button.getScene();
+        left_panel.add_node_button.getSignal<>("Released").connect([this, popup_parent]() {
+            createNewEntitySelectionPopup(popup_parent, *m_scene_ctx->getScene());
+        });
 
-        if (add_node_button.isAlive()) {
-            auto wrapped = core::ecs::EntityRegistry::Wrap(add_node_button);
-            auto *ui = dynamic_cast<core::ecs::entities::UI *>(wrapped.get());
-            auto window = ui->getWindow()->getChildren()[0];
-            ui->getSignal<>("Released").connect([this, window]() { createNewEntitySelectionPopup(window, *m_scene_ctx->getScene()); });
-        }
-
-        if (component_viewport.isAlive() && scene_viewport.isAlive()) {
-            if (m_scene_ctx && m_scene_ctx->isReady() && m_scene_ctx->getScene()) {
-                for (auto &entity : m_scene_ctx->getScene()->getChildren()) {
-                    sceneEntityFoldableTreeinit(entity, scene_viewport, component_viewport);
-                }
+        if (m_scene_ctx && m_scene_ctx->isReady() && m_scene_ctx->getScene()) {
+            for (auto &entity : m_scene_ctx->getScene()->getChildren()) {
+                sceneEntityFoldableTreeinit(entity, scene_viewport, component_viewport);
             }
-
-            m_scene_ctx->getScene()
-                ->getSignal<core::ecs::entities::Entity>("child_added")
-                .connect([this, scene_viewport, component_viewport](core::ecs::entities::Entity entity) {
-                    sceneEntityFoldableTreeinit(entity, scene_viewport, component_viewport);
-                });
         }
+
+        m_scene_ctx->getScene()
+            ->getSignal<core::ecs::entities::Entity>("child_added")
+            .connect([this, scene_viewport, component_viewport](core::ecs::entities::Entity entity) {
+                sceneEntityFoldableTreeinit(entity, scene_viewport, component_viewport);
+            });
     }
 
     struct TreeRowEntities {
@@ -618,8 +621,8 @@ namespace atmo::editor
             });
 
         add_child_btn.getSignal<>("Released").connect([add_child_btn, entity, this]() mutable {
-            auto window = core::ecs::entities::UI(add_child_btn.getHandle()).getWindow()->getChildren()[0];
-            core::SignalQueue::Enqueue([window, entity, this]() mutable { createNewEntitySelectionPopup(window, entity); });
+            const core::ecs::entities::Entity popup_parent = *add_child_btn.getScene();
+            core::SignalQueue::Enqueue([popup_parent, entity, this]() mutable { createNewEntitySelectionPopup(popup_parent, entity); });
         });
 
         load_prefab_btn.getSignal<>("Released").connect([entity]() {
@@ -659,7 +662,12 @@ namespace atmo::editor
         close_create_entity_btn.getSignal<>("Released").connect([entity]() mutable { core::SignalQueue::Enqueue([entity]() mutable { entity.destroy(); }); });
     };
 
-    void createEntitySelectionPopup(core::ecs::entities::Entity parent)
+    struct EntitySelectionPopupEntities {
+        core::ecs::entities::Entity popup;
+        core::ecs::entities::Entity button_list;
+    };
+
+    EntitySelectionPopupEntities createEntitySelectionPopup(core::ecs::entities::Entity parent)
     {
         auto create_entity_popup = core::ecs::EntityRegistry::Create<core::ecs::entities::UIPopup>("Entity::UI::UIRect::UIPopup");
         auto create_entity_bg = core::ecs::EntityRegistry::Create<core::ecs::entities::UIRect>("Entity::UI::UIRect");
@@ -740,19 +748,15 @@ namespace atmo::editor
         entity_creation_button_list_layout.clip.horizontal = true;
         entity_creation_button_list->setParent(*create_entity_bg);
         entity_creation_button_list->rename("Entity Creation List");
+
+        return { *create_entity_popup, *entity_creation_button_list };
     }
 
     void SceneEditor::createNewEntitySelectionPopup(core::ecs::entities::Entity popup_parent, core::ecs::entities::Entity new_entity_parent)
     {
         auto tree = atmo::core::ecs::EntityRegistry::GetEntriesTree();
-        createEntitySelectionPopup(popup_parent);
-
-        core::ecs::entities::Entity create_entity_popup = popup_parent.findChildRecursive("Create Entity Popup");
-        auto entity_creation_button_list = popup_parent.findChildRecursive("Entity Creation List");
-
-        if (!create_entity_popup.isAlive() || !entity_creation_button_list.isAlive()) {
-            return;
-        }
+        EntitySelectionPopupEntities selection_popup = createEntitySelectionPopup(popup_parent);
+        core::ecs::entities::Entity create_entity_popup = selection_popup.popup;
 
         std::function<void(core::ecs::EntityRegistry::EntryTree &, core::ecs::entities::Entity &)> buildTreeUI;
         buildTreeUI = [&](core::ecs::EntityRegistry::EntryTree &node, core::ecs::entities::Entity &parentUI) {
@@ -803,7 +807,7 @@ namespace atmo::editor
             }
         };
 
-        buildTreeUI(tree, entity_creation_button_list);
+        buildTreeUI(tree, selection_popup.button_list);
     }
 
     core::ecs::entities::UIButton SceneEditor::makeEntityCreationButton(const std::string &entity_id, core::ecs::entities::Entity new_entity_parent)

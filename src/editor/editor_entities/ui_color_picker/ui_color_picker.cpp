@@ -13,7 +13,7 @@ namespace atmo::core::ecs::entities
 {
     void UIColorPicker::RegisterSystems(flecs::world *world) {}
 
-    void UIColorPicker::setupRow(const std::string &labelText, const std::string &rowName)
+    components::UIColorPicker::Row UIColorPicker::setupRow(const std::string &labelText, const std::string &rowName)
     {
         auto color_panel = core::ecs::EntityRegistry::Create<UIRect>("Entity::UI::UIRect");
         auto &color_panel_rect = color_panel->getComponentMutable<core::components::UIRect>();
@@ -62,6 +62,8 @@ namespace atmo::core::ecs::entities
 
         numberInput->rename(rowName + "input");
         numberInput->setParent(*color_panel);
+
+        return { .slider = slider->getHandle(), .number_input = numberInput->getHandle() };
     }
 
     void UIColorPicker::initialize()
@@ -124,15 +126,14 @@ namespace atmo::core::ecs::entities
 
         auto handle = p_handle;
         { /* Red slider */
-            setupRow("R", std::string(RowR));
+            const auto row = setupRow("R", std::string(RowR));
+            getComponentMutable<components::UIColorPicker>().red = row;
 
-            auto color_panel = getChild(std::string(RowR) + "panel");
+            auto sliderHandle = row.slider;
+            UISlider slider(sliderHandle);
 
-            auto slider = color_panel.getChild(std::string(RowR) + "slider");
-            auto sliderHandle = slider.getHandle();
-
-            auto numberInput = color_panel.getChild(std::string(RowR) + "input");
-            auto numberHandle = numberInput.getHandle();
+            auto numberHandle = row.number_input;
+            UINumberInput numberInput(numberHandle);
 
             slider.getSignal<float>("FloatValueChanged").connect([handle, numberHandle](float val) {
                 if (!handle.is_alive() || !numberHandle.is_alive()) {
@@ -161,15 +162,14 @@ namespace atmo::core::ecs::entities
             numberInput.getSignal<float>("FloatValueChanged").emit(1.0f);
         }
         { /* Green slider */
-            setupRow("G", std::string(RowG));
+            const auto row = setupRow("G", std::string(RowG));
+            getComponentMutable<components::UIColorPicker>().green = row;
 
-            auto color_panel = getChild(std::string(RowG) + "panel");
+            auto sliderHandle = row.slider;
+            UISlider slider(sliderHandle);
 
-            auto slider = color_panel.getChild(std::string(RowG) + "slider");
-            auto sliderHandle = slider.getHandle();
-
-            auto numberInput = color_panel.getChild(std::string(RowG) + "input");
-            auto numberHandle = numberInput.getHandle();
+            auto numberHandle = row.number_input;
+            UINumberInput numberInput(numberHandle);
 
             slider.getSignal<float>("FloatValueChanged").connect([handle, numberHandle](float val) {
                 if (!handle.is_alive() || !numberHandle.is_alive()) {
@@ -198,15 +198,14 @@ namespace atmo::core::ecs::entities
             numberInput.getSignal<float>("FloatValueChanged").emit(1.0f);
         }
         { /* Blue slider */
-            setupRow("B", std::string(RowB));
+            const auto row = setupRow("B", std::string(RowB));
+            getComponentMutable<components::UIColorPicker>().blue = row;
 
-            auto color_panel = getChild(std::string(RowB) + "panel");
+            auto sliderHandle = row.slider;
+            UISlider slider(sliderHandle);
 
-            auto slider = color_panel.getChild(std::string(RowB) + "slider");
-            auto sliderHandle = slider.getHandle();
-
-            auto numberInput = color_panel.getChild(std::string(RowB) + "input");
-            auto numberHandle = numberInput.getHandle();
+            auto numberHandle = row.number_input;
+            UINumberInput numberInput(numberHandle);
 
             slider.getSignal<float>("FloatValueChanged").connect([handle, numberHandle](float val) {
                 if (!handle.is_alive() || !numberHandle.is_alive()) {
@@ -235,15 +234,14 @@ namespace atmo::core::ecs::entities
             numberInput.getSignal<float>("FloatValueChanged").emit(1.0f);
         }
         { /* Alpha slider */
-            setupRow("A", std::string(RowA));
+            const auto row = setupRow("A", std::string(RowA));
+            getComponentMutable<components::UIColorPicker>().alpha = row;
 
-            auto color_panel = getChild(std::string(RowA) + "panel");
+            auto sliderHandle = row.slider;
+            UISlider slider(sliderHandle);
 
-            auto slider = color_panel.getChild(std::string(RowA) + "slider");
-            auto sliderHandle = slider.getHandle();
-
-            auto numberInput = color_panel.getChild(std::string(RowA) + "input");
-            auto numberHandle = numberInput.getHandle();
+            auto numberHandle = row.number_input;
+            UINumberInput numberInput(numberHandle);
 
             slider.getSignal<float>("FloatValueChanged").connect([handle, numberHandle](float val) {
                 if (!handle.is_alive() || !numberHandle.is_alive()) {
@@ -273,24 +271,13 @@ namespace atmo::core::ecs::entities
         }
     }
 
-    void UIColorPicker::syncRow(std::string_view rowName, float value)
+    void UIColorPicker::syncRow(const components::UIColorPicker::Row &row, float value)
     {
-        std::string panel_name = std::string(rowName) + "panel";
-        Entity color_panel;
-        for (auto &child : getChildren()) {
-            if (child.name() == panel_name) {
-                color_panel = child;
-                break;
-            }
-        }
-        if (!color_panel.getHandle().is_alive())
+        if (!row.slider.is_alive() || !row.number_input.is_alive())
             return;
 
-        auto slider_entity = color_panel.getChild(std::string(rowName) + "slider");
-        auto number_input_entity = color_panel.getChild(std::string(rowName) + "input");
-
-        UISlider(slider_entity.getHandle()).setValue(value, false);
-        number_input_entity.getComponentMutable<core::components::UINumberInput>().value = value;
+        UISlider(row.slider).setValue(value, false);
+        UINumberInput(row.number_input).getComponentMutable<core::components::UINumberInput>().value = value;
     }
 
     void UIColorPicker::setColor(const types::Color &color)
@@ -298,10 +285,10 @@ namespace atmo::core::ecs::entities
         auto &comp = getComponentMutable<components::UIColorPicker>();
         comp.current_color = color;
 
-        syncRow(RowR, color.r);
-        syncRow(RowG, color.g);
-        syncRow(RowB, color.b);
-        syncRow(RowA, color.a);
+        syncRow(comp.red, color.r);
+        syncRow(comp.green, color.g);
+        syncRow(comp.blue, color.b);
+        syncRow(comp.alpha, color.a);
 
         getSignal<types::Color>("ColorChanged").emit(comp.current_color);
     }

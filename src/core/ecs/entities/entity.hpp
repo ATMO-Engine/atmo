@@ -220,6 +220,8 @@ namespace atmo::core::ecs::entities
 
         /**
          * @brief Get the child of entity by name.
+         *        Meant for names chosen by the user (scripts, tools). An entity that creates its own children should keep their handles in its component
+         * instead.
          *
          * @param name Name of the child entity.
          * @return Entity Child entity.
@@ -227,7 +229,8 @@ namespace atmo::core::ecs::entities
         Entity getChild(std::string_view name) const;
 
         /**
-         * @brief Search an entity child by his name
+         * @brief Search an entity's descendants by name, depth first.
+         *        Visits the whole hierarchy in the worst case; the same advice as for getChild() applies.
          *
          * @param name Name of the child entity.
          * @return Entity Child entity.

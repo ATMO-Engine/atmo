@@ -52,7 +52,10 @@ namespace atmo::core::ecs::entities
         file_label->setFontSize(11);
         file_label->getComponentMutable<components::UI>().modulate = types::Color::BLACK;
         file_label->setParent(*body);
-        getComponentMutable<components::UIFileExplorerNode>().label = file_label->getHandle();
+
+        auto &node = getComponentMutable<components::UIFileExplorerNode>();
+        node.label = file_label->getHandle();
+        node.body = body->getHandle();
 
         auto handle = p_handle;
         getSignal<>("Released").connect([handle]() {
@@ -85,7 +88,7 @@ namespace atmo::core::ecs::entities
 
     void UIFileExplorerFileNode::setHighlight(bool highlighted)
     {
-        auto &rect = UIRect(getChild(BodyName)).getComponentMutable<core::components::UIRect>();
+        auto &rect = UIRect(getComponent<components::UIFileExplorerNode>().body).getComponentMutable<core::components::UIRect>();
         if (highlighted) {
             rect.color = types::Color::BLACK;
             rect.color.a = 0.2f;
