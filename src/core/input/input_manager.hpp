@@ -72,7 +72,9 @@ namespace atmo::core
         static void SetMousePosition(float x, float y);
         static types::Vector2 GetMousePosition();
         static std::pair<types::Vector2, float> GetScrollDelta(const std::string &inputName);
+        static void ConsumeScroll(const std::string &inputName);
         static float GetPinchScale(const std::string &inputName);
+        static void ConsumePinch(const std::string &inputName);
 
         /// Returns and clears the ordered keyboard/text events received while text input was active.
         static std::vector<TextInputEvent> ConsumeTextEvents() noexcept;

@@ -78,8 +78,10 @@ namespace atmo::editor
                     ctx->tick(evt->delta_time);
                 }
 
+                const bool over_viewport = m_viewport_area.is_alive() && core::ecs::entities::UI(m_viewport_area).isPointerOver();
+
                 auto [scroll, scroll_dt] = core::InputManager::GetScrollDelta("ui_scroll");
-                if (scroll.x != 0.0f || scroll.y != 0.0f) {
+                if (over_viewport && (scroll.x != 0.0f || scroll.y != 0.0f)) {
 #if defined(__APPLE__)
                     const bool ctrl_held = SDL_GetModState() & SDL_KMOD_GUI;
 #else
@@ -94,7 +96,7 @@ namespace atmo::editor
                 }
 
                 float pinch = core::InputManager::GetPinchScale("ui_pinch");
-                if (pinch != 0.0f)
+                if (over_viewport && pinch != 0.0f)
                     ctx->zoom(pinch, { ctx->getWidth() * 0.5f, ctx->getHeight() * 0.5f });
 
                 for (auto &fn : m_inspector_update_fns) fn();
@@ -438,6 +440,7 @@ namespace atmo::editor
         canvas_area_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
         canvas_area_layout.child_alignment.vertical = core::components::Layout::ChildAlignment::Start;
         canvas_area->setParent(*canvas_container);
+        m_viewport_area = canvas_area->getHandle();
 
         auto bottom_panel = core::ecs::EntityRegistry::Create<core::ecs::entities::UIRect>("Entity::UI::UIRect");
         auto &bottom_panel_rect = bottom_panel->getComponentMutable<core::components::UIRect>();

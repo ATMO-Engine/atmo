@@ -197,8 +197,6 @@ namespace atmo::editor
 
         makeToolbar(*m_editor_container);
 
-        core::SignalQueue::Enqueue([scene]() { scene->getParent<core::ecs::entities::Window>().primeScrollContainers(); });
-
         core::event::EventRegistry::SetCallBack<core::event::events::ProgressTickEvent>([this](core::event::events::ProgressTickEvent *) {
             if (m_play_process && !m_play_process->isRunning()) {
                 m_play_process.reset();
@@ -713,11 +711,11 @@ namespace atmo::editor
     {
         auto section = core::ecs::EntityRegistry::Create<core::ecs::entities::UIFoldableTreeItem>("Entity::UI::UIRect::UIFoldableTreeItem");
         auto section_label = core::ecs::EntityRegistry::Create<core::ecs::entities::UILabel>("Entity::UI::UILabel");
-        auto &section_layout = section->getComponentMutable<core::components::Layout>();
         auto section_button = section->getTitleButton();
-        section_layout.direction = core::components::Layout::Direction::Vertical;
-        section_layout.width.type = core::components::Layout::SizingAxis::SizingAxisType::GROW;
-        section_layout.height.type = core::components::Layout::SizingAxis::SizingAxisType::FIT;
+        section->getComponentMutable<core::components::UIFoldableTreeItem>().show_guides = false;
+        auto &children_layout = section->getChildContainer().getComponentMutable<core::components::Layout>();
+        children_layout.child_gap = 8;
+        children_layout.padding.top = 4;
         section_label->setText(title);
         section_label->setFontSize(16);
         section_label->getComponentMutable<core::components::UI>().modulate = core::types::Color::BLACK;

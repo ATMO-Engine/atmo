@@ -1,5 +1,6 @@
 #include "window.hpp"
 
+#include "SDL3/SDL_keyboard.h"
 #include "SDL3/SDL_stdinc.h"
 #include "core/args/arg_manager.hpp"
 #include "core/ecs/components.hpp"
@@ -210,9 +211,10 @@ namespace atmo::core::ecs::entities
         }
         Clay_SetPointerState({ pos.x, pos.y }, clickState);
 
-        auto scroll = core::InputManager::GetScrollDelta("ui_scroll");
-        if (scroll.first.x != 0 || scroll.first.y != 0)
-            Clay_UpdateScrollContainers(true, { scroll.first.x, scroll.first.y }, scroll.second);
+        const auto scroll = core::InputManager::GetScrollDelta("ui_scroll").first;
+        const bool shift = (SDL_GetModState() & SDL_KMOD_SHIFT) != 0;
+        if (window.scroller.update({ scroll.x, scroll.y }, shift, p_handle.world().get_info()->delta_time_raw))
+            core::InputManager::ConsumeScroll("ui_scroll");
 
         Clay_BeginLayout();
         for (auto &child : getChildren(true)) {
@@ -232,17 +234,6 @@ namespace atmo::core::ecs::entities
     {
         auto window = p_handle.get_ref<components::Window>();
         window->close_callback = callback;
-    }
-
-    // TODO: remove once Clay is replaced with an in-house UI system.
-    void Window::primeScrollContainers()
-    {
-        Clay_Context *context = getComponent<components::Window>().clay_context;
-        if (!context)
-            return;
-
-        Clay_SetCurrentContext(context);
-        Clay_UpdateScrollContainers(true, { 0.0f, 0.0001f }, 0.0f);
     }
 } // namespace atmo::core::ecs::entities
 

@@ -39,7 +39,7 @@ The UI system is used by the editor and is not finished for games:
 | [[entities::UICheckBox]]         | A checkbox                              | [No](#known-issues)     |
 | [[entities::UISlider]]           | A slider                                | [No](#known-issues)     |
 | [[entities::UiDropdownMenu]]     | A menu that opens under the mouse       | [No](#known-issues)     |
-| [[entities::UIFoldableTreeItem]] | A section that folds                    | [No](#known-issues)     |
+| [[entities::UIFoldableTreeItem]] | A [row that folds its children](#tree)  | [No](#known-issues)     |
 
 The other UI types in the list belong to the editor.
 
@@ -90,6 +90,13 @@ cannot change them. Write them in the scene file:
 The direction (horizontal), the alignment of the children, the aspect ratio, the scrolling and the depth order are not
 stored in scene files.
 
+### Scrolling {#scrolling}
+
+An entity whose contents do not fit scrolls when the mouse wheel or the trackpad is used over it, if scrolling is enabled
+on that axis (`clip` in C++). The innermost entity under the mouse that can still move takes the scroll; once it reaches
+the end, its parents do not move. Shift and the wheel scroll horizontally. A mouse wheel moves 40 pixels per notch and
+glides there; a trackpad follows the fingers. Pressing and dragging does not scroll.
+
 ## Rect {#rect}
 
 | Field           | Default  | Description                                                                               |
@@ -129,6 +136,22 @@ The default font is an engine file. Copy a font into the project before [[export
 | `group`  | 0       | Among the toggle buttons with the same group, one is pressed at a time. 0 is none. |
 
 C++ code can connect to the signals of a button: see [[signals-and-events#ui-signals]].
+
+## Foldable tree item {#tree}
+
+A `UIFoldableTreeItem` is a row of 24 pixels followed by its children, one under the other and indented. A line runs
+down from under the arrow of the row, with a short line to each child. The arrow folds and unfolds the children; it is
+hidden while there are none.
+
+| Field         | Default     | Description                                      |
+| ------------- | ----------- | ------------------------------------------------ |
+| `open`        | Yes         | The children are shown                           |
+| `indent`      | 16          | Space before the children, in pixels             |
+| `show_guides` | Yes         | Draws the lines between the row and its children |
+| `guide_color` | Black, 25 % | Color of the lines                               |
+
+In C++, `getTitleButton()` holds the labels and icons of the row, `getTrailing()` holds buttons placed at the right end of
+the row, and children go in `getChildContainer()`. `setOpen()` and `isOpen()` fold and unfold it.
 
 ## Text fields {#input}
 

@@ -81,6 +81,9 @@ On macOS, use Cmd instead of Ctrl. Undo and redo only apply to the text being ty
 | Scroll                               | Move   |
 | Ctrl+scroll (Cmd on macOS), or pinch | Zoom   |
 
+Scrolling and pinching act on the viewport only while the mouse is over the center, between the panels. Over the
+entity tree or the inspector, the wheel scrolls the panel.
+
 The red and green lines are the axes of the world, and the white rectangle is the size of the game window. `x` grows to
 the right and `y` downwards. Entities cannot be selected or moved with the mouse in the viewport: use the tree and the
 inspector. UI entities are only visible in the game.

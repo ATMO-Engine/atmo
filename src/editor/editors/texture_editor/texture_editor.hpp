@@ -106,6 +106,7 @@ namespace atmo::editor
         flecs::entity m_canvas_handle;
         flecs::entity m_timeline_handle;
         flecs::entity m_viewport_image;
+        flecs::entity m_viewport_area;
         std::unique_ptr<EditorSceneContext> m_scene_ctx;
         std::vector<std::function<void()>> m_inspector_update_fns;
     };
