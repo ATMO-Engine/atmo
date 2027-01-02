@@ -1,4 +1,6 @@
 #include "common/utils.hpp"
+#include <algorithm>
+#include <cctype>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -32,6 +34,13 @@ namespace atmo
             }
 
             return p == pattern.size();
+        }
+
+        std::string Utils::LowercaseExtension(const std::filesystem::path &path)
+        {
+            std::string ext = path.extension().string();
+            std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            return ext;
         }
     } // namespace common
 } // namespace atmo
